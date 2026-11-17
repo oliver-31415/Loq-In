@@ -103,7 +103,10 @@ object ScheduleStore {
         // User-defined priority: lower value = higher priority (shown first, wins on overlap).
         // List order in storage is kept in priority order; this field makes the rank
         // explicit so filtering/re-sorting elsewhere cannot silently change the winner.
-        val priority: Int = 0
+        val priority: Int = 0,
+        // Android Modes (Do Not Disturb, black and white…) switched on while this schedule has
+        // turned protection on. See PhoneModeController.
+        val phoneModes: Set<PhoneMode> = emptySet()
     ) {
         fun isLocationSchedule(): Boolean =
             locationLat != null && locationLng != null && locationTrigger != null
@@ -217,7 +220,8 @@ object ScheduleStore {
                 locationCooldownMinutes = o.optInt("locationCooldownMinutes", 15).coerceAtLeast(0),
                 action = action,
                 // Legacy installs have no "priority" key: keep storage order as priority order.
-                priority = if (o.has("priority")) o.optInt("priority", i) else i
+                priority = if (o.has("priority")) o.optInt("priority", i) else i,
+                phoneModes = PhoneMode.fromJson(o.optJSONArray("phoneModes"))
             )
         }
 
@@ -285,6 +289,7 @@ object ScheduleStore {
             o.put("locationCooldownMinutes", s.locationCooldownMinutes)
             o.put("action", s.action.name)
             o.put("priority", s.priority)
+            if (s.phoneModes.isNotEmpty()) o.put("phoneModes", PhoneMode.toJson(s.phoneModes))
             arr.put(o)
         }
 

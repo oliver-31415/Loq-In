@@ -30,6 +30,7 @@ import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.data.prefs.UsageStore
 import com.oliver.loqin.data.statistics.StatsPersistence
 import com.oliver.loqin.feature.entry.QuickShortcutRegistrar
+import com.oliver.loqin.platform.phonemode.PhoneModeController
 import com.oliver.loqin.platform.receiver.bluetooth.BluetoothTriggerMonitor
 import com.oliver.loqin.platform.receiver.location.LocationTriggerMonitor
 import com.oliver.loqin.platform.receiver.wifi.WifiTriggerMonitor
@@ -124,6 +125,9 @@ class LoqInApp : Application() {
             runCatching { LocationTriggerMonitor.ensureStarted(appContext) }
 
             runCatching { ManagedDevicePolicyHelper.syncSelfUninstallBlock(appContext) }
+
+            // Schedule phone modes (Do Not Disturb, black and white…) may have changed while the app was not running.
+            runCatching { PhoneModeController.sync(appContext) }
 
             // Reconcile the full Accessibility runtime health and, on Android 16 Advanced Protection devices, the limited UsageEvents fallback when needed.
             if (SwitchModeStore.isEnabled(appContext)) {

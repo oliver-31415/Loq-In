@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_modes_title">Phone modes</string>
+    <string name="phone_modes_subtitle_fmt">Android switches these on while this schedule has protection on. Ending them early needs %1$s, the same as turning protection off.</string>
+    <string name="phone_modes_unlock_nfc">your NFC tag</string>
+    <string name="phone_modes_unlock_qr">your QR code</string>
+    <string name="phone_modes_unlock_barcode">your barcode</string>
+    <string name="phone_modes_unlock_generic">your unlock method</string>
+    <string name="phone_modes_older_android">Black and white and the other screen modes need Android 15.</string>
+    <string name="phone_modes_dnd">Do Not Disturb</string>
+    <string name="phone_modes_grayscale">Black and white</string>
+    <string name="phone_modes_dark">Dark theme</string>
+    <string name="phone_modes_dim_wallpaper">Dim wallpaper</string>
+    <string name="phone_modes_hide_aod">No always-on display</string>
+    <string name="phone_modes_access_needed">Loq In needs Do Not Disturb access to switch these on.</string>
+    <string name="phone_modes_access_allow">Allow</string>
+    <string name="phone_modes_row_more_fmt">%1$s +%2$d</string>
+    <string name="phone_modes_rule_name">Loq In</string>
+    <string name="phone_modes_rule_trigger_fmt">While “%1$s” runs</string>
+</resources>

@@ -64,6 +64,9 @@
     <!-- Explicit success haptic after NFC writes; no runtime permission is required -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Schedule phone modes: Do Not Disturb, black and white and the other Android Modes effects -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
     <!-- Notification runtime permission on Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -585,6 +588,16 @@
         <receiver
             android:name=".receiver.ProtectionChangeReceiver"
             android:exported="false" />
+
+        <!-- Keeps schedule phone modes on when they are switched off outside Loq In -->
+        <receiver
+            android:name=".platform.receiver.system.PhoneModeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.AUTOMATIC_ZEN_RULE_STATUS_CHANGED" />
+                <action android:name="android.app.action.INTERRUPTION_FILTER_CHANGED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Time-change receiver to re-evaluate schedules -->
         <receiver

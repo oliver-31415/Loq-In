@@ -49,6 +49,7 @@ import com.oliver.loqin.data.prefs.ScheduleStore
 import com.oliver.loqin.data.prefs.ScheduleWindow
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.google.android.gms.location.Geofence
+import com.oliver.loqin.platform.phonemode.PhoneModeController
 import java.util.Calendar
 import kotlin.math.abs
 
@@ -59,6 +60,15 @@ class ScheduleReceiver : BroadcastReceiver() {
             return
         }
         val ctx = context.applicationContext
+        try {
+            handleTick(ctx, intent)
+        } finally {
+            // Window ends and schedule switches can start or end a schedule's phone modes.
+            runCatching { PhoneModeController.sync(ctx) }
+        }
+    }
+
+    private fun handleTick(ctx: Context, intent: Intent) {
 
         // Heartbeat for schedule health diagnostics in UI.
         ScheduleRuntimeStore.markTickNow(ctx)
@@ -788,6 +798,9 @@ class ScheduleReceiver : BroadcastReceiver() {
         val baseEnabledAfter = SwitchModeStore.isBaseEnabled(ctx)
         val stateActuallyChanged = baseEnabledAfter != baseEnabledBefore
         val stateWriteBlocked = shouldWriteEnabled && baseEnabledAfter != newEnabled
+
+        // Before the NFC-lock early return: a schedule that ends or hands over still ends its phone modes.
+        PhoneModeController.onScheduleApplied(ctx, s, baseEnabledAfter)
 
         // Ownership flags
         // Range schedules: claim ownership while active only if the target state is currently true.

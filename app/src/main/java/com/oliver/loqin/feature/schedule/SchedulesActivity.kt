@@ -92,6 +92,8 @@ import com.oliver.loqin.data.prefs.SchedulePlanner
 import com.oliver.loqin.data.prefs.ScheduleRuntimeStore
 import com.oliver.loqin.data.prefs.ScheduleStore
 import com.oliver.loqin.data.prefs.ScheduleWindow
+import com.oliver.loqin.data.prefs.PhoneMode
+import com.oliver.loqin.platform.phonemode.PhoneModeController
 import com.oliver.loqin.data.prefs.ScheduleStore.Days
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.feature.settings.PermissionsActivity
@@ -130,6 +132,8 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.loadingindicator.LoadingIndicator
 import com.google.android.material.chip.Chip
+import com.google.android.material.chip.ChipDrawable
+import com.google.android.material.chip.ChipGroup
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.datepicker.MaterialDatePicker
 import com.google.android.material.snackbar.Snackbar
@@ -239,6 +243,7 @@ class SchedulesActivity : AppCompatActivity() {
 
     /** The open add/edit schedule dialog, so in-dialog messages are not shown behind it. */
     private var scheduleDialog: InputSheet? = null
+    private var onResumeRefreshPhoneModes: (() -> Unit)? = null
     private var pendingAfterBluetoothGrant: (() -> Unit)? = null
 
     private var pendingMapPickerCallback: ((ResolvedLocation) -> Unit)? = null
@@ -674,6 +679,9 @@ class SchedulesActivity : AppCompatActivity() {
         super.onResume()
 
         ExactAlarmPermissionSync.syncAndReschedule(this, reason = "schedules_resume")
+        onResumeRefreshPhoneModes?.invoke()
+        // Access may have just been granted for schedules that are already running.
+        PhoneModeController.sync(this)
 
         refreshList()
 
@@ -1887,6 +1895,17 @@ class SchedulesActivity : AppCompatActivity() {
         val spinnerAction = view.findViewById<android.widget.AutoCompleteTextView>(R.id.spinnerAction)
         val textActionNfcHint = view.findViewById<TextView>(R.id.textActionNfcHint)
 
+        // Phone modes (Do Not Disturb, black and white…) switched on through Android's Modes
+        val cardPhoneModes = view.findViewById<MaterialCardView>(R.id.cardPhoneModes)
+        val ivPhoneModesIcon = view.findViewById<ImageView>(R.id.ivPhoneModesIcon)
+        val textPhoneModesSubtitle = view.findViewById<TextView>(R.id.textPhoneModesSubtitle)
+        val chipGroupPhoneModes = view.findViewById<ChipGroup>(R.id.chipGroupPhoneModes)
+        val rowPhoneModesAccess = view.findViewById<View>(R.id.rowPhoneModesAccess)
+        val btnPhoneModesAccess = view.findViewById<MaterialButton>(R.id.btnPhoneModesAccess)
+        val phoneModesSelected: MutableSet<PhoneMode> =
+            existing?.phoneModes?.filterTo(LinkedHashSet()) { it.isSupported() } ?: LinkedHashSet()
+        var refreshPhoneModes: () -> Unit = {}
+
         // Attached Profile Card (when locked to profile)
         val cardAttachedProfile = view.findViewById<MaterialCardView>(R.id.cardAttachedProfile)
         val ivAttachedProfile = view.findViewById<ImageView>(R.id.ivAttachedProfile)
@@ -2074,6 +2093,7 @@ class SchedulesActivity : AppCompatActivity() {
                 else -> R.string.schedules_conn_summary_none
             }
             tvConnSummary.setText(summaryRes)
+            refreshPhoneModes()
         }
 
         fun setupConnDropdowns() {
@@ -2955,6 +2975,7 @@ class SchedulesActivity : AppCompatActivity() {
         }
 
         fun updateActionNfcHint() {
+            refreshPhoneModes()
             val nfcLocked = isNfcLockActiveForSchedules()
             if (!nfcLocked) {
                 textActionNfcHint.isVisible = false
@@ -3060,6 +3081,66 @@ class SchedulesActivity : AppCompatActivity() {
         }
 
         refreshActionUi = { updateActionUi() }
+
+        fun actionForPhoneModes(): ScheduleStore.Action? = when {
+            isConnKind -> getConnAction()
+            kind == Kind.TIME && currentTimeMode() == TimeMode.DATE_RANGE -> ScheduleStore.Action.ENABLE_AND_DISABLE
+            else -> selectedAction()
+        }
+
+        fun unlockMethodPhrase(): String = when (AutomationModeStore.getMode(this)) {
+            AutomationModeStore.Mode.NFC -> getString(R.string.phone_modes_unlock_nfc)
+            AutomationModeStore.Mode.QR -> getString(R.string.phone_modes_unlock_qr)
+            AutomationModeStore.Mode.BARCODE -> getString(R.string.phone_modes_unlock_barcode)
+            else -> getString(R.string.phone_modes_unlock_generic)
+        }
+
+        val supportedPhoneModes = PhoneMode.supported()
+        ivPhoneModesIcon.imageTintList = ColorStateList.valueOf(accent)
+        textPhoneModesSubtitle.text = buildString {
+            append(getString(R.string.phone_modes_subtitle_fmt, unlockMethodPhrase()))
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                append('\n')
+                append(getString(R.string.phone_modes_older_android))
+            }
+        }
+        val phoneModeIconSize = 18 * resources.displayMetrics.density
+        for (mode in supportedPhoneModes) {
+            val chip = Chip(this).apply {
+                setChipDrawable(ChipDrawable.createFromAttributes(context, null, 0, R.style.LoqIn_DayChip))
+                text = getString(phoneModeLabelRes(mode))
+                isCheckable = true
+                isCheckedIconVisible = false
+                setTypeface(typeface, Typeface.BOLD)
+                textSize = 14f
+                chipIcon = ContextCompat.getDrawable(context, phoneModeIconRes(mode))
+                isChipIconVisible = true
+                chipIconSize = phoneModeIconSize
+                iconStartPadding = 2 * resources.displayMetrics.density
+                textStartPadding = 6 * resources.displayMetrics.density
+                isChecked = mode in phoneModesSelected
+            }
+            applyRadiusChipColors(chip)
+            chip.chipIconTint = chip.textColors
+            chip.setOnCheckedChangeListener { _, checked ->
+                if (checked) phoneModesSelected += mode else phoneModesSelected -= mode
+                refreshPhoneModes()
+            }
+            chipGroupPhoneModes.addView(chip)
+        }
+        btnPhoneModesAccess.setOnClickListener {
+            runCatching { startActivity(PhoneModeController.policyAccessIntent()) }
+        }
+        refreshPhoneModes = {
+            val action = actionForPhoneModes()
+            val show = supportedPhoneModes.isNotEmpty() && action != null && PhoneModeController.actionCanOwnModes(action)
+            cardPhoneModes.isVisible = show
+            rowPhoneModesAccess.isVisible =
+                show && phoneModesSelected.isNotEmpty() && !PhoneModeController.hasPolicyAccess(this)
+        }
+        // Coming back from the Do Not Disturb access screen should clear the access hint.
+        onResumeRefreshPhoneModes = refreshPhoneModes
+        refreshPhoneModes()
 
         fun updateVisibilityForMode() {
             applyKindVisibility()
@@ -3396,7 +3477,10 @@ class SchedulesActivity : AppCompatActivity() {
         )
         sheet.content(view)
         scheduleDialog = sheet
-        sheet.setOnDismissListener { scheduleDialog = null }
+        sheet.setOnDismissListener {
+            scheduleDialog = null
+            onResumeRefreshPhoneModes = null
+        }
         tintSwitchCompat(switch247)
         tintSwitchCompat(switchAllDay)
         if (existing != null) {
@@ -3600,7 +3684,13 @@ class SchedulesActivity : AppCompatActivity() {
                 locationTrigger = if (kind == Kind.LOCATION) locationTrigger else null,
                 locationCooldownMinutes = if (kind == Kind.LOCATION) selectedCooldownMinutes else 15,
                 action = action,
-                priority = existing?.priority ?: 0
+                priority = existing?.priority ?: 0,
+                // Modes this Android version cannot show are kept, e.g. from a backup made on a newer phone.
+                phoneModes = if (PhoneModeController.actionCanOwnModes(action)) {
+                    existing?.phoneModes.orEmpty().filterNot { it.isSupported() }.toSet() + phoneModesSelected
+                } else {
+                    emptySet()
+                }
             )
 
             val oldList = ScheduleStore.getAll(this@SchedulesActivity)
@@ -4257,6 +4347,13 @@ private class ScheduleViewHolder(
         val activeTargetProfile = getTargetProfile()
         if (activeTargetProfile == null && s.profile.isNotBlank()) {
             subtitleParts += s.profile
+        }
+        val rowModes = s.phoneModes.filter { it.isSupported() }
+        if (rowModes.isNotEmpty() && PhoneModeController.actionCanOwnModes(s.action)) {
+            val first = ctx.getString(phoneModeLabelRes(rowModes.first()))
+            subtitleParts += if (rowModes.size == 1) first else {
+                ctx.getString(R.string.phone_modes_row_more_fmt, first, rowModes.size - 1)
+            }
         }
 
         val now = java.util.Calendar.getInstance()

@@ -25,6 +25,7 @@ import androidx.core.content.edit
 import com.oliver.loqin.R
 import com.oliver.loqin.blocking.BlockingRuntime
 import com.oliver.loqin.feature.widget.ActiveTimerWidgetProvider
+import com.oliver.loqin.platform.phonemode.PhoneModeController
 import com.oliver.loqin.util.ManagedDevicePolicyHelper
 import com.oliver.loqin.util.PersistentStatusNotifier
 import com.oliver.loqin.util.getLongCompat
@@ -794,6 +795,7 @@ object SwitchModeStore {
      * break after it was ended from Home.
      */
     private fun refreshStatusSurfaces(ctx: Context) {
+        runCatching { PhoneModeController.sync(ctx) }
         ActiveTimerWidgetProvider.updateAll(ctx)
         PersistentStatusNotifier.refresh(ctx)
         runCatching { PauseBlockerWidgetProvider.refreshAll(ctx) }

@@ -20,6 +20,7 @@ package com.oliver.loqin.data.prefs
 
 import android.content.Context
 import androidx.core.content.edit
+import com.oliver.loqin.platform.phonemode.PhoneModeController
 import com.oliver.loqin.util.getLongCompat
 
 // Persists and retrieves emergency bypass state.
@@ -131,6 +132,8 @@ object EmergencyBypassStore {
             putBoolean(KEY_PAUSED, false)
             putLong(KEY_PAUSED_REMAINING_MS, 0L)
         }
+        // Emergency Unlock lifts schedule phone modes so calls get through; ending it restores them.
+        runCatching { PhoneModeController.sync(context) }
     }
 
     // End the emergency bypass immediately (active or paused).
@@ -140,6 +143,8 @@ object EmergencyBypassStore {
             putBoolean(KEY_PAUSED, false)
             putLong(KEY_PAUSED_REMAINING_MS, 0L)
         }
+        // Emergency Unlock lifts schedule phone modes so calls get through; ending it restores them.
+        runCatching { PhoneModeController.sync(context) }
     }
 
     // True if we are within the bypass window.
