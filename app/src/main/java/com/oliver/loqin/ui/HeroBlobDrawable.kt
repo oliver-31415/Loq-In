@@ -85,13 +85,13 @@ class HeroBlobDrawable(
     private val shineColor = tone(0.08f, 0.88f, 0.86f)
     private val blobColor = tone(-0.05f, 1.05f, 0.82f)
     private val shaderMatrix = Matrix()
+    private val dropMatrix = Matrix()
     private var blobShader: Shader? = null
 
     private val clipPath = Path()
     private val ghostPath = Path()
     private val blobPath = Path()
     private val bridgePath = Path()
-    private val gooPath = Path()
     private val circlePath = Path()
     private val oval = RectF()
 
@@ -151,6 +151,14 @@ class HeroBlobDrawable(
     private val dropVy = FloatArray(2)
     private val dropSince = FloatArray(2)
     private val dropShedAt = floatArrayOf(2.0f, 7.5f)
+    // How stretched along its motion each droplet is drawn; eased, so it rounds off smoothly as
+    // it starts to join or merge instead of snapping round.
+    private val dropStretch = floatArrayOf(1f, 1f)
+    // The direction a droplet last moved in (radians), so its stretch doesn't snap flat when it
+    // slows right down.
+    private val dropHeading = FloatArray(2)
+    // 0 -> 1 as a neck to a droplet grows in after it reconnects, so the neck never pops in thick.
+    private val bridgeIn = floatArrayOf(1f, 1f)
 
     private var bloom = if (stillFrame) 1f else 0f
     private var bloomV = 0f
@@ -162,12 +170,16 @@ class HeroBlobDrawable(
     private var warmedUp = false
 
     private var pressed = false
+    // Home forwards the card's touches to touch(); once it does, the drawable's own pressed state
+    // is ignored so a release isn't handled twice.
+    private var touchDriven = false
     private var hotX = 0.5f
     private var hotY = 0.5f
 
     private var time = 0f
     private var seed = 0x2545F491
     private var lastFrameAt = 0L
+    private var fastFrames = true
     private var animator: TimeAnimator? = null
 
     /** Where the bloom starts, as fractions of the card (the Enable button, usually). */
@@ -181,6 +193,7 @@ class HeroBlobDrawable(
      * take most touches, so Home forwards them here as well (see MainActivity.dispatchTouchEvent).
      */
     fun touch(x: Float, y: Float, down: Boolean) {
+        touchDriven = true
         setHotspot(bounds.left + x, bounds.top + y)
         if (down != pressed) {
             pressed = down
@@ -228,6 +241,7 @@ class HeroBlobDrawable(
     override fun isStateful(): Boolean = true
 
     override fun onStateChange(state: IntArray): Boolean {
+        if (touchDriven) return false
         val nowPressed = state.contains(android.R.attr.state_pressed)
         if (nowPressed == pressed) return false
         pressed = nowPressed
@@ -267,9 +281,13 @@ class HeroBlobDrawable(
                         return@setTimeListener
                     }
                     step((deltaMs / 1000f).coerceIn(0f, 0.05f))
-                    // 60 fps while it moves or is touched, 30 fps once it has calmed down.
+                    // 60 fps while it moves or is touched, 30 fps once it has calmed down. The gap
+                    // between the two thresholds keeps it from flipping rate every few frames.
+                    val e = energy()
+                    if (e > CALM_ENERGY) fastFrames = true else if (e < CALM_ENERGY * 0.6f) fastFrames = false
                     val now = android.os.SystemClock.uptimeMillis()
-                    val interval = if (energy() > CALM_ENERGY) 0L else 33L
+                    // 28 rather than 33: vsync jitter would otherwise skip to every third frame.
+                    val interval = if (fastFrames) 0L else 28L
                     if (now - lastFrameAt >= interval) {
                         lastFrameAt = now
                         invalidateSelf()
@@ -451,6 +469,20 @@ class HeroBlobDrawable(
     private fun stepDroplets(dt: Float, w: Float, h: Float, r: Float) {
         for (s in dropState.indices) {
             dropSize[s] += (dropSizeTarget[s] - dropSize[s]) * min(1f, dt * 6f)
+            // Stretched only while floating free on its own; round as it joins or merges.
+            val joinTarget = isJoinTarget(s)
+            val stretchTarget = if (dropState[s] == FREE && !joinTarget) {
+                val dvx = dropVx[s] * w
+                val dvy = dropVy[s] * h
+                1f + min(sqrt(dvx * dvx + dvy * dvy) / (r * 4f), 0.06f)
+            } else {
+                1f
+            }
+            dropStretch[s] += (stretchTarget - dropStretch[s]) * min(1f, dt * 8f)
+            val hvx = dropVx[s] * w
+            val hvy = dropVy[s] * h
+            if (hvx * hvx + hvy * hvy > 1f) dropHeading[s] = atan2(hvy, hvx)
+            bridgeIn[s] = min(1f, bridgeIn[s] + dt / 0.12f)
             val sr = r * dropSize[s]
             when (dropState[s]) {
                 HELD -> {
@@ -473,10 +505,12 @@ class HeroBlobDrawable(
                         val theta = atan2(-headY + 1.4f * openY / openL, -headX + 1.4f * openX / openL) +
                             (random() - 0.5f) * 1.0f
                         dropAngle[s] = theta
-                        dropExt[s] = -sr * 0.5f
+                        // Starts fully inside the outline, so nothing pokes out on the first frame.
+                        dropExt[s] = -sr
                         dropExtV[s] = r * 0.9f
                         dropState[s] = SHEDDING
                         dropSince[s] = time
+                        bridgeIn[s] = 1f
                         kick(theta, 2.2f)
                         placeOnNormal(s, w, h, r)
                     }
@@ -492,7 +526,7 @@ class HeroBlobDrawable(
                         dropState[s] = FREE
                         dropSince[s] = time
                         kick(dropAngle[s], -1.6f)
-                    } else if (dropExtV[s] < 0f && dropExt[s] < -sr * 0.5f) {
+                    } else if (dropExtV[s] < 0f && dropExt[s] < -sr) {
                         absorb(s, dropAngle[s])
                     }
                     continue
@@ -531,9 +565,11 @@ class HeroBlobDrawable(
                             dropState[s] = JOINING
                             dropTarget[s] = o
                             dropSince[s] = time
+                            bridgeIn[s] = 0f
                         }
                     }
-                    val waiting = partner && since < 9f
+                    // While another droplet is joining it, it waits for that to finish.
+                    val waiting = joinTarget || (partner && since < 9f)
                     if (!waiting) {
                         // Floats free for a while, then is drawn back more and more.
                         val pull = min(r * (0.03f + 0.05f * (since - 4f).coerceAtLeast(0f)), r * 0.6f)
@@ -547,6 +583,7 @@ class HeroBlobDrawable(
                     if (dropState[s] == FREE && (touching || reconnect)) {
                         dropState[s] = MERGING
                         dropSince[s] = time
+                        bridgeIn[s] = 0f
                         kick(theta, 1.2f)
                     }
                 }
@@ -555,14 +592,15 @@ class HeroBlobDrawable(
                     drag = 0f
                     ax -= ex * 6f + (dropVx[s] - vx) * w * 4f
                     ay -= ey * 6f + (dropVy[s] - vy) * h * 4f
-                    if (d < surface * 0.55f) {
+                    // Swallowed once it is fully inside the outline.
+                    if (d < (surface - sr).coerceAtLeast(r * 0.25f)) {
                         absorb(s, theta)
                         continue
                     }
                 }
                 JOINING -> {
                     val t = dropTarget[s]
-                    if (t < 0 || dropState[t] != FREE) {
+                    if (t < 0 || (dropState[t] != FREE && dropState[t] != MERGING)) {
                         dropState[s] = FREE
                         dropSince[s] = time
                     } else {
@@ -571,7 +609,9 @@ class HeroBlobDrawable(
                         val ty = (dropY[s] - dropY[t]) * h
                         ax -= tx * 10f + (dropVx[s] - dropVx[t]) * w * 5f
                         ay -= ty * 10f + (dropVy[s] - dropVy[t]) * h * 5f
-                        if (sqrt(tx * tx + ty * ty) < r * dropSize[t] * 0.5f) {
+                        // Combined once it is inside the other droplet, so it never vanishes
+                        // while still poking out.
+                        if (sqrt(tx * tx + ty * ty) < max(r * 0.03f, r * (dropSize[t] - dropSize[s] * 0.9f))) {
                             // Combined: one bigger droplet with the same amount of goo.
                             dropState[s] = HELD
                             dropSizeTarget[t] = sqrt(dropSizeTarget[t] * dropSizeTarget[t] + dropSize[s] * dropSize[s])
@@ -594,31 +634,52 @@ class HeroBlobDrawable(
         }
     }
 
+    // Whether another droplet is joining [s]. A plain loop: `indices.any {}` allocates per call.
+    private fun isJoinTarget(s: Int): Boolean {
+        for (o in dropState.indices) if (o != s && dropState[o] == JOINING && dropTarget[o] == s) return true
+        return false
+    }
+
     // Puts a shedding droplet on the outline's normal at its angle, [dropExt] beyond the surface.
     private fun placeOnNormal(s: Int, w: Float, h: Float, r: Float) {
         surfaceAt(dropAngle[s], r, surfaceOut)
         val ox = surfaceOut[0] + surfaceOut[2] * dropExt[s]
         val oy = surfaceOut[1] + surfaceOut[3] * dropExt[s]
-        dropX[s] = cx + ox / w
-        dropY[s] = cy + oy / h
+        dropX[s] = (cx + ox / w).coerceIn(0.02f, 0.98f)
+        dropY[s] = (cy + oy / h).coerceIn(0.02f, 0.98f)
         dropVx[s] = vx + surfaceOut[2] * dropExtV[s] / w
         dropVy[s] = vy + surfaceOut[3] * dropExtV[s] / h
     }
 
     private fun absorb(s: Int, theta: Float) {
         dropState[s] = ABSORBED
+        dropStretch[s] = 1f
         dropShedAt[s] = time + 5f + random() * 4f
         val grown = dropSize[s] / dropBase[s]
         dropSize[s] = dropBase[s]
         dropSizeTarget[s] = dropBase[s]
         kick(theta, 1.0f * grown)
         for (i in 0 until POINTS) offsetV[i] += 0.4f * grown
-        // Droplets it had swallowed come back into the body with it.
+        // Droplets it had swallowed come back into the body with it. One still joining it carries
+        // on into the body with its neck if it is close enough, so the neck doesn't snap off.
+        val b = bounds
+        val w = b.width().toFloat().coerceAtLeast(1f)
+        val h = b.height().toFloat().coerceAtLeast(1f)
+        val r = blobRadius(b).coerceAtLeast(1f)
         for (o in dropState.indices) {
-            if (dropState[o] == HELD && dropTarget[o] == s) {
+            if (dropTarget[o] != s) continue
+            if (dropState[o] == HELD) {
                 dropState[o] = ABSORBED
                 dropTarget[o] = -1
                 dropShedAt[o] = time + 2f + random() * 3f
+            } else if (dropState[o] == JOINING) {
+                dropTarget[o] = -1
+                val ex = (dropX[o] - cx) * w
+                val ey = (dropY[o] - cy) * h
+                val d = sqrt(ex * ex + ey * ey)
+                val close = d - bodyRadiusAt(atan2(ey, ex), r) < neckReach(r * dropSize[o], r)
+                dropState[o] = if (close) MERGING else FREE
+                dropSince[o] = time
             }
         }
     }
@@ -646,18 +707,20 @@ class HeroBlobDrawable(
         }
         if (finished && exiting) return
         if (animating() && isVisible && animator?.isStarted != true) wake()
-        // While collapsing, the whole art fades with the blob.
+        // While collapsing, the whole art fades as one layer, so where the droplets, necks and
+        // body overlap (and over the ghost) nothing shows through or doubles up.
         val alpha = if (exiting) (bloom.coerceIn(0f, 1f) * 255).toInt() else 255
-        basePaint.alpha = alpha
-        ghostPaint.alpha = alpha
-        blobPaint.alpha = alpha
+        if (alpha < 255) {
+            canvas.saveLayerAlpha(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(), alpha)
+        } else {
+            canvas.save()
+        }
 
         clipPath.reset()
         clipPath.addRoundRect(
             b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat(),
             radiusPx, radiusPx, Path.Direction.CW,
         )
-        canvas.save()
         canvas.clipPath(clipPath)
         canvas.drawRect(b, basePaint)
 
@@ -687,12 +750,15 @@ class HeroBlobDrawable(
             smoothClosed(ghostPath, gx, gy)
             canvas.drawPath(ghostPath, ghostPaint)
 
+            // One gradient field for the body and every droplet and neck, all drawn in card
+            // coordinates (never through a canvas transform), so a droplet keeps its colour as it
+            // leaves, floats and comes back. The pieces are opaque and share that field, so they
+            // overlap without seams and need no path union.
             shaderMatrix.setTranslate(0f, by)
             blobShader?.setLocalMatrix(shaderMatrix)
             smoothClosed(blobPath, px, py)
-            // The body, attached droplets and their necks are merged into one shape and drawn
-            // once, so the joins have no anti-aliased seams. Free droplets are drawn on their own.
-            gooPath.set(blobPath)
+            // Necks first, then the body and droplets over them, so the necks' anti-aliased ends
+            // are covered rather than leaving a faint seam where they meet an outline.
             for (s in dropState.indices) {
                 if (dropState[s] == ABSORBED || dropState[s] == HELD) continue
                 val sr = r * dropSize[s]
@@ -714,24 +780,23 @@ class HeroBlobDrawable(
                         val vcx = anchorX - surfaceOut[2] * rho
                         val vcy = anchorY - surfaceOut[3] * rho
                         val reach = neckReach(sr, r)
+                        // How far the droplet's centre is past the outline (negative inside it).
                         val out = if (dropState[s] == SHEDDING) {
                             dropExt[s]
                         } else {
-                            sqrt((sx - anchorX) * (sx - anchorX) + (sy - anchorY) * (sy - anchorY))
+                            sqrt((sx - bx) * (sx - bx) + (sy - by) * (sy - by)) - bodyRadiusAt(angle, r)
                         }
-                        val f = ((out + sr * 0.5f) / (reach + sr * 0.5f)).coerceIn(0f, 1f)
+                        val f = ((out + sr) / (reach + sr)).coerceIn(0f, 1f)
                         bridgePath.reset()
                         addGooBridge(
-                            bridgePath, vcx, vcy, rho * 0.97f, sx, sy, sr, 0.6f - 0.3f * f,
+                            bridgePath, vcx, vcy, rho * 0.97f, sx, sy, sr, neckWidth(f) * bridgeIn[s],
                             body = true, bodyX = bx, bodyY = by, bodyR = r,
                         )
-                        merge(canvas, bridgePath)
-                        circlePath.reset()
-                        circlePath.addCircle(sx, sy, sr, Path.Direction.CW)
-                        merge(canvas, circlePath)
+                        canvas.drawPath(bridgePath, blobPaint)
                     }
                     JOINING -> {
                         val t = dropTarget[s]
+                        if (t < 0 || dropState[t] == ABSORBED || dropState[t] == HELD) continue
                         val tr = r * dropSize[t]
                         val tx = b.left + (bloomX + (dropX[t] - bloomX) * grow) * w
                         val ty = b.top + (bloomY + (dropY[t] - bloomY) * grow) * h
@@ -740,41 +805,39 @@ class HeroBlobDrawable(
                         val far = sr + tr + r * 0.15f
                         val f = ((dd - near) / (far - near)).coerceIn(0f, 1f)
                         bridgePath.reset()
-                        addGooBridge(bridgePath, tx, ty, tr, sx, sy, sr, 0.6f - 0.3f * f)
-                        merge(canvas, bridgePath)
-                        circlePath.reset()
-                        circlePath.addCircle(sx, sy, sr, Path.Direction.CW)
-                        merge(canvas, circlePath)
-                        circlePath.reset()
-                        circlePath.addCircle(tx, ty, tr, Path.Direction.CW)
-                        merge(canvas, circlePath)
-                    }
-                    else -> {
-                        // Free: stretched a little along the way it is moving (kept round while
-                        // another droplet is joining it, so the neck meets it cleanly).
-                        // (A droplet another one is joining is part of the merged shape instead.)
-                        if (dropState.indices.any { dropState[it] == JOINING && dropTarget[it] == s }) continue
-                        val dvx = dropVx[s] * w
-                        val dvy = dropVy[s] * h
-                        val dv = sqrt(dvx * dvx + dvy * dvy)
-                        val st = 1f + min(dv / (r * 4f), 0.06f)
-                        canvas.save()
-                        canvas.translate(sx, sy)
-                        if (dv > 1f) canvas.rotate(Math.toDegrees(atan2(dvy, dvx).toDouble()).toFloat())
-                        oval.set(-sr * st, -sr / st, sr * st, sr / st)
-                        canvas.drawOval(oval, blobPaint)
-                        canvas.restore()
+                        addGooBridge(bridgePath, tx, ty, tr, sx, sy, sr, neckWidth(f) * bridgeIn[s])
+                        canvas.drawPath(bridgePath, blobPaint)
                     }
                 }
             }
-            canvas.drawPath(gooPath, blobPaint)
+            canvas.drawPath(blobPath, blobPaint)
+            for (s in dropState.indices) {
+                if (dropState[s] == ABSORBED || dropState[s] == HELD) continue
+                val sx = b.left + (bloomX + (dropX[s] - bloomX) * grow) * w
+                val sy = b.top + (bloomY + (dropY[s] - bloomY) * grow) * h
+                drawDroplet(canvas, s, sx, sy, r * dropSize[s])
+            }
         }
         canvas.restore()
     }
 
-    // Adds [part] to the merged shape; if the union fails, draws it on its own instead.
-    private fun merge(canvas: Canvas, part: Path) {
-        if (!gooPath.op(part, Path.Op.UNION)) canvas.drawPath(part, blobPaint)
+    /**
+     * How thick a neck is from 0 (droplet still close) to 1 (about to snap or just reconnected):
+     * it thins to a thread, so it snaps off and reconnects from nothing instead of popping.
+     */
+    private fun neckWidth(f: Float): Float = 0.6f - 0.52f * f
+
+    // A droplet at ([sx], [sy]), stretched along its last heading by its eased [dropStretch];
+    // built in card coordinates so it samples the same gradient as the body.
+    private fun drawDroplet(canvas: Canvas, s: Int, sx: Float, sy: Float, sr: Float) {
+        val st = dropStretch[s]
+        circlePath.reset()
+        oval.set(-sr * st, -sr / st, sr * st, sr / st)
+        circlePath.addOval(oval, Path.Direction.CW)
+        dropMatrix.setRotate(Math.toDegrees(dropHeading[s].toDouble()).toFloat())
+        dropMatrix.postTranslate(sx, sy)
+        circlePath.transform(dropMatrix)
+        canvas.drawPath(circlePath, blobPaint)
     }
 
     // Catmull-Rom through the points, as cubic Béziers: one smooth closed outline.
@@ -854,7 +917,7 @@ class HeroBlobDrawable(
         val dx = bx - ax
         val dy = by - ay
         val d = sqrt(dx * dx + dy * dy)
-        if (d <= abs(ar - br) || d < 1f) return
+        if (ar <= 0f || br <= 0f || d <= abs(ar - br) || d < 1f) return
         val u1: Float
         val u2: Float
         if (d < ar + br) {
@@ -896,7 +959,13 @@ class HeroBlobDrawable(
         var handle = min(v * 2.4f, p13 / (ar + br)) * min(1f, d * 2f / (ar + br))
         val nx = -dy / d
         val ny = dx / d
-        val side = if ((p1x - ax) * nx + (p1y - ay) * ny >= 0f) 1f else -1f
+        // a1 lies between the axis and half a turn round from it, so the p1 side is +n. (Taken
+        // before the body's outline moved p1, which could otherwise flip it.)
+        val side = 1f
+        // Each side of the neck must stay on its own side of the axis between the two centres, or
+        // the shape folds into a bow-tie. With the body's real outline as the start, the two sides
+        // aren't mirror images, so both are checked.
+        val margin = max(0.5f, br * 0.015f)
         var h1 = 0f
         var h2 = 0f
         var open = false
@@ -907,15 +976,27 @@ class HeroBlobDrawable(
             val c1y = p1y + sin(a1 - pi / 2) * h1
             val c3x = p3x + cos(a3 + pi / 2) * h2
             val c3y = p3y + sin(a3 + pi / 2) * h2
-            val midX = (p1x + 3f * c1x + 3f * c3x + p3x) / 8f
-            val midY = (p1y + 3f * c1y + 3f * c3y + p3y) / 8f
-            if (((midX - ax) * nx + (midY - ay) * ny) * side >= br * 0.08f) {
+            val c4x = p4x + cos(a4 - pi / 2) * h2
+            val c4y = p4y + sin(a4 - pi / 2) * h2
+            val c2x = p2x + cos(a2 + pi / 2) * h1
+            val c2y = p2y + sin(a2 + pi / 2) * h1
+            val top = across(ax, ay, nx, ny, side, (p1x + 3f * c1x + 3f * c3x + p3x) / 8f, (p1y + 3f * c1y + 3f * c3y + p3y) / 8f)
+            val bottom = across(ax, ay, nx, ny, side, (p4x + 3f * c4x + 3f * c2x + p2x) / 8f, (p4y + 3f * c4y + 3f * c2y + p2y) / 8f)
+            if (top >= margin && bottom <= -margin) {
                 open = true
                 break
             }
             handle *= 0.6f
         }
-        if (!open) return
+        if (!open) {
+            // Straight sides, if their ends are on opposite sides of the axis; otherwise the neck
+            // would cross itself, and it is better left out for that frame.
+            val straightOk = across(ax, ay, nx, ny, side, p1x, p1y) > 0f && across(ax, ay, nx, ny, side, p3x, p3y) > 0f &&
+                across(ax, ay, nx, ny, side, p2x, p2y) < 0f && across(ax, ay, nx, ny, side, p4x, p4y) < 0f
+            if (!straightOk) return
+            h1 = 0f
+            h2 = 0f
+        }
         path.moveTo(p1x, p1y)
         path.cubicTo(
             p1x + cos(a1 - pi / 2) * h1, p1y + sin(a1 - pi / 2) * h1,
@@ -934,6 +1015,11 @@ class HeroBlobDrawable(
         if (body) path.lineTo(bodyX, bodyY) else path.lineTo(ax, ay)
         path.close()
     }
+
+    // Signed distance of ([x], [y]) from the axis through ([ax], [ay]) with unit normal
+    // ([nx], [ny]), positive on [side].
+    private fun across(ax: Float, ay: Float, nx: Float, ny: Float, side: Float, x: Float, y: Float): Float =
+        ((x - ax) * nx + (y - ay) * ny) * side
 
     private companion object {
         const val POINTS = 40
