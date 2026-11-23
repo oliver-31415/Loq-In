@@ -566,6 +566,7 @@ class BackupFlowActions(private val activity: ComponentActivity) {
                     ctx.getSharedPreferences("loqin_prefs", Context.MODE_PRIVATE).edit(commit = true) { clear() }
                     ctx.getSharedPreferences("loqin_prefs_schedules", Context.MODE_PRIVATE).edit(commit = true) { clear() }
                     ctx.getSharedPreferences("loqin_ui_hints", Context.MODE_PRIVATE).edit(commit = true) { clear() }
+                    ctx.getSharedPreferences("loqin_partner", Context.MODE_PRIVATE).edit(commit = true) { clear() }
                     ctx.getSharedPreferences(ActivityHistoryLogStore.PREFS_NAME, Context.MODE_PRIVATE).edit(commit = true) { clear() }
                     ctx.databaseList().forEach { databaseName ->
                         ctx.deleteDatabase(databaseName)

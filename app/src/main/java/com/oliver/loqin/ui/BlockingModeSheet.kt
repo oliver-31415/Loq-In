@@ -34,10 +34,12 @@ import com.oliver.loqin.R
 import com.oliver.loqin.theme.CustomAccentApplier
 import com.oliver.loqin.data.prefs.AutomationModeStore
 import com.oliver.loqin.data.prefs.ScanCodeStore
+import com.oliver.loqin.feature.partner.PartnerSetupActivity
 import com.oliver.loqin.feature.qr.QrGenerateActivity
 import com.oliver.loqin.feature.schedule.SchedulesActivity
 import com.oliver.loqin.feature.settings.ManageBarcodesActivity
 import com.oliver.loqin.nfc.NfcWriterActivity
+import com.oliver.loqin.security.PartnerCodeStore
 import com.oliver.loqin.ui.dialog.padForNavigationBar
 import com.oliver.loqin.ui.dialog.showAccented
 import com.oliver.loqin.util.EditingLockGuard
@@ -129,6 +131,11 @@ object BlockingModeSheet {
                         .putExtra(ManageBarcodesActivity.EXTRA_FORCE_ALLOW, true)
                 )
             }
+        }
+
+        // The setup page guards changes itself: while Loq In is on it asks for a partner code.
+        fun editPartner() {
+            activity.startActivity(PartnerSetupActivity.intent(activity))
         }
 
         fun editQr() {
@@ -374,6 +381,16 @@ object BlockingModeSheet {
             setter = { AutomationModeStore.setMixedAllowBarcode(activity, it) },
             onEdit = ::editBarcode,
         ))
+        mixedGroup.addView(channelSwitchRow(
+            R.drawable.partner_24,
+            R.string.pref_mixed_allow_partner_title,
+            R.string.pref_mixed_allow_partner_summary,
+            supported = true,
+            getter = { AutomationModeStore.isMixedAllowPartner(activity) },
+            setter = { AutomationModeStore.setMixedAllowPartner(activity, it) },
+            onChanged = { on -> if (on && !PartnerCodeStore.isSetUp(activity)) editPartner() },
+            onEdit = ::editPartner,
+        ))
 
         // A scan-only mode without a code is a lockout waiting to happen: ask for the code now.
         fun promptScanSetupIfMissing(mode: AutomationModeStore.Mode) {
@@ -392,6 +409,13 @@ object BlockingModeSheet {
                         R.string.blocking_mode_barcode_setup_message,
                         R.string.blocking_mode_barcode_setup_action,
                         ::editBarcode,
+                    )
+                mode == AutomationModeStore.Mode.PARTNER && !PartnerCodeStore.isSetUp(activity) ->
+                    ScanSetupPrompt(
+                        R.string.blocking_mode_partner_setup_title,
+                        R.string.blocking_mode_partner_setup_message,
+                        R.string.blocking_mode_partner_setup_action,
+                        ::editPartner,
                     )
                 else -> return
             }
@@ -452,6 +476,13 @@ object BlockingModeSheet {
                 R.string.blocking_mode_barcode,
                 R.string.blocking_mode_barcode_desc,
                 ::editBarcode,
+            ),
+            SingleModeSpec(
+                AutomationModeStore.Mode.PARTNER,
+                R.drawable.partner_24,
+                R.string.blocking_mode_partner,
+                R.string.blocking_mode_partner_desc,
+                ::editPartner,
             ),
             SingleModeSpec(
                 AutomationModeStore.Mode.SCHEDULE,

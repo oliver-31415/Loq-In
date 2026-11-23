@@ -413,6 +413,11 @@
             android:exported="false" />
 
         <!-- What's new/release notes screen -->
+        <!-- Offline partner code setup -->
+        <activity android:screenOrientation="portrait"
+            android:name=".feature.partner.PartnerSetupActivity"
+            android:exported="false" />
+
         <activity android:screenOrientation="portrait"
             android:name=".feature.about.WhatsNewActivity"
             android:exported="false"

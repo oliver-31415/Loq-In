@@ -1280,6 +1280,7 @@ class OnboardingPagerAdapter(
                 AutomationModeStore.Mode.NFC -> ctx.getString(R.string.pref_mode_nfc_title)
                 AutomationModeStore.Mode.QR -> ctx.getString(R.string.pref_mode_qr_title)
                 AutomationModeStore.Mode.BARCODE -> ctx.getString(R.string.pref_mode_barcode_title)
+                AutomationModeStore.Mode.PARTNER -> ctx.getString(R.string.pref_mode_partner_title)
                 AutomationModeStore.Mode.MIXED -> ctx.getString(R.string.pref_mode_mixed_title)
             }
         }

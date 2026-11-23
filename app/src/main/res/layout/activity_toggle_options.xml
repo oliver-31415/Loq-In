@@ -320,6 +320,47 @@
                         android:layout_height="wrap_content" />
                 </LinearLayout>
 
+                <LinearLayout
+                    android:id="@+id/rowModePartner"
+                    style="@style/LoqIn.ListRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        style="@style/LoqIn.RowIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/partner_24" />
+
+
+                    <LinearLayout
+                        style="@style/LoqIn.RowText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content">
+
+                        <TextView
+                            style="@style/LoqIn.RowTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/pref_mode_partner_title" />
+
+                        <TextView
+                            style="@style/LoqIn.RowSummary"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/pref_mode_partner_summary" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchModePartner"
+                        style="@style/LoqIn.RowSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
 
                 <LinearLayout
                     android:id="@+id/rowModeMixed"
@@ -543,6 +584,45 @@
 
                     <com.google.android.material.materialswitch.MaterialSwitch
                         android:id="@+id/switchMixedAllowBarcode"
+                        style="@style/LoqIn.RowSwitch"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/rowMixedAllowPartner"
+                    style="@style/LoqIn.ListRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <ImageView
+                        style="@style/LoqIn.RowIcon"
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/partner_24" />
+
+
+                    <LinearLayout
+                        style="@style/LoqIn.RowText"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content">
+
+                        <TextView
+                            style="@style/LoqIn.RowTitle"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/pref_mixed_allow_partner_title" />
+
+                        <TextView
+                            style="@style/LoqIn.RowSummary"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="@string/pref_mixed_allow_partner_summary" />
+                    </LinearLayout>
+
+                    <com.google.android.material.materialswitch.MaterialSwitch
+                        android:id="@+id/switchMixedAllowPartner"
                         style="@style/LoqIn.RowSwitch"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content" />

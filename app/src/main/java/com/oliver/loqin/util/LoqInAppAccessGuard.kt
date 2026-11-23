@@ -21,8 +21,10 @@ package com.oliver.loqin.util
 import android.app.Activity
 import android.content.Context
 import com.oliver.loqin.R
+import com.oliver.loqin.data.prefs.AutomationModeStore
 import com.oliver.loqin.data.prefs.EmergencyBypassStore
 import com.oliver.loqin.data.prefs.SwitchModeStore
+import com.oliver.loqin.security.PartnerCodeStore
 
 object LoqInAppAccessGuard {
 
@@ -35,8 +37,16 @@ object LoqInAppAccessGuard {
      * Temporary Enable is not a recovery state and must keep the normal editing lock.
      */
     fun isControlSettingsRecoveryActive(context: Context): Boolean {
-        return EmergencyBypassStore.isActive(context) ||
-            SwitchModeStore.getTemporaryRemainingMillis(context) > 0L
+        if (EmergencyBypassStore.isActive(context)) return true
+        // With a partner holding the codes, a break must not become a way to swap the control
+        // mode and turn protection off without them. Emergency Unlock stays the deliberate way out.
+        if (AutomationModeStore.isPartnerAllowed(context) &&
+            !AutomationModeStore.isButtonAllowed(context) &&
+            PartnerCodeStore.isSetUp(context)
+        ) {
+            return false
+        }
+        return SwitchModeStore.getTemporaryRemainingMillis(context) > 0L
     }
 
     fun isControlSettingsLocked(context: Context): Boolean {

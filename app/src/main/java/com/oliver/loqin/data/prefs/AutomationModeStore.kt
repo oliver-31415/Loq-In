@@ -21,6 +21,7 @@ package com.oliver.loqin.data.prefs
 import android.content.Context
 import android.content.pm.PackageManager
 import androidx.core.content.edit
+import com.oliver.loqin.security.PartnerCodeStore
 import com.oliver.loqin.util.ManagedDevicePolicyHelper
 
 /**
@@ -29,6 +30,7 @@ import com.oliver.loqin.util.ManagedDevicePolicyHelper
  * - SCHEDULE: only schedules can auto-change state
  * - NFC: only NFC can auto-change state
  * - QR: only QR can auto-change state
+ * - PARTNER: only a code from the user's partner's authenticator app can turn protection off
  * - MIXED: channel-specific toggles decide what is allowed
  */
 object AutomationModeStore {
@@ -43,6 +45,7 @@ object AutomationModeStore {
     private const val KEY_MIXED_ALLOW_NFC = "automation_mixed_allow_nfc"
     private const val KEY_MIXED_ALLOW_QR = "automation_mixed_allow_qr"
     private const val KEY_MIXED_ALLOW_BARCODE = "automation_mixed_allow_barcode"
+    private const val KEY_MIXED_ALLOW_PARTNER = "automation_mixed_allow_partner"
     private const val KEY_MIXED_ALLOW_SCHEDULE = "automation_mixed_allow_schedule"
     private const val KEY_MIXED_ALLOW_BUTTON = "automation_mixed_allow_button"
     private const val KEY_MIXED_ALLOW_APP_PICKING = "automation_mixed_allow_app_picking"
@@ -58,6 +61,7 @@ object AutomationModeStore {
         NFC("nfc"),
         QR("qr"),
         BARCODE("barcode"),
+        PARTNER("partner"),
         MIXED("mixed");
 
         companion object {
@@ -88,7 +92,7 @@ object AutomationModeStore {
         return when (mode) {
             Mode.NFC -> isNfcSupported(context)
             Mode.QR, Mode.BARCODE -> isCameraSupported(context)
-            Mode.SCHEDULE, Mode.MIXED -> true
+            Mode.SCHEDULE, Mode.PARTNER, Mode.MIXED -> true
         }
     }
 
@@ -137,6 +141,13 @@ object AutomationModeStore {
 
     fun setMixedAllowBarcode(context: Context, enabled: Boolean) {
         putBool(context, KEY_MIXED_ALLOW_BARCODE, enabled && isCameraSupported(context))
+    }
+
+    fun isMixedAllowPartner(context: Context): Boolean =
+        getBool(context, KEY_MIXED_ALLOW_PARTNER, false)
+
+    fun setMixedAllowPartner(context: Context, enabled: Boolean) {
+        putBool(context, KEY_MIXED_ALLOW_PARTNER, enabled)
     }
 
     fun isMixedAllowSchedule(context: Context): Boolean =
@@ -198,7 +209,7 @@ object AutomationModeStore {
         return when (getMode(context)) {
             Mode.SCHEDULE -> true
             Mode.MIXED -> isMixedAllowSchedule(context)
-            Mode.NFC, Mode.QR, Mode.BARCODE -> false
+            Mode.NFC, Mode.QR, Mode.BARCODE, Mode.PARTNER -> false
         }
     }
 
@@ -209,7 +220,7 @@ object AutomationModeStore {
         return when (getMode(context)) {
             Mode.NFC -> true
             Mode.MIXED -> isMixedAllowNfc(context)
-            Mode.SCHEDULE, Mode.QR, Mode.BARCODE -> false
+            Mode.SCHEDULE, Mode.QR, Mode.BARCODE, Mode.PARTNER -> false
         }
     }
 
@@ -221,7 +232,7 @@ object AutomationModeStore {
         return when (getMode(context)) {
             Mode.QR -> true
             Mode.MIXED -> isMixedAllowQr(context)
-            Mode.SCHEDULE, Mode.NFC, Mode.BARCODE -> false
+            Mode.SCHEDULE, Mode.NFC, Mode.BARCODE, Mode.PARTNER -> false
         }
     }
 
@@ -236,11 +247,22 @@ object AutomationModeStore {
         return when (getMode(context)) {
             Mode.BARCODE -> true
             Mode.MIXED -> isMixedAllowBarcode(context)
-            Mode.SCHEDULE, Mode.NFC, Mode.QR -> false
+            Mode.SCHEDULE, Mode.NFC, Mode.QR, Mode.PARTNER -> false
         }
     }
 
     fun isBarcodeAllowed(context: Context): Boolean = isBarcodeChannelAllowed(context)
+
+    /** A code from the partner's authenticator app may turn protection off. Works offline. */
+    fun isPartnerAllowed(context: Context): Boolean = when (getMode(context)) {
+        Mode.PARTNER -> true
+        Mode.MIXED -> isMixedAllowPartner(context)
+        Mode.SCHEDULE, Mode.NFC, Mode.QR, Mode.BARCODE -> false
+    }
+
+    /** Setup helper: the partner method is on, but no partner has scanned and confirmed a code. */
+    fun isPartnerSetupMissing(context: Context): Boolean =
+        isPartnerAllowed(context) && !PartnerCodeStore.isSetUp(context)
 
     fun shouldShowBarcodeTools(context: Context): Boolean = isBarcodeChannelAllowed(context)
 
@@ -281,7 +303,8 @@ object AutomationModeStore {
     fun shouldAllowManualDisableForMissingScanSetup(context: Context): Boolean {
         val qrMissing = isQrSetupMissing(context)
         val barcodeMissing = isBarcodeSetupMissing(context)
-        if (!qrMissing && !barcodeMissing) {
+        val partnerMissing = isPartnerSetupMissing(context)
+        if (!qrMissing && !barcodeMissing && !partnerMissing) {
             return false
         }
         if (isButtonAllowed(context)) {
@@ -292,7 +315,8 @@ object AutomationModeStore {
             isScheduleAllowed(context) ||
                 isNfcAllowed(context) ||
                 (isQrAllowed(context) && !qrMissing) ||
-                (isBarcodeChannelAllowed(context) && !barcodeMissing)
+                (isBarcodeChannelAllowed(context) && !barcodeMissing) ||
+                (isPartnerAllowed(context) && !partnerMissing)
 
         return !hasOtherDisableChannel
     }
@@ -330,8 +354,9 @@ object AutomationModeStore {
                     !isMixedAllowSchedule(context) &&
                     !isMixedAllowQr(context) &&
                     !isMixedAllowBarcode(context) &&
+                    !isMixedAllowPartner(context) &&
                     !isMixedAllowButton(context)
-            Mode.SCHEDULE, Mode.QR, Mode.BARCODE -> false
+            Mode.SCHEDULE, Mode.QR, Mode.BARCODE, Mode.PARTNER -> false
         }
     }
 

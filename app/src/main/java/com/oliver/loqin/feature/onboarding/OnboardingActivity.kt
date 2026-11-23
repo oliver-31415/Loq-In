@@ -849,6 +849,7 @@ class OnboardingActivity : ComponentActivity() {
             AutomationModeStore.Mode.NFC -> getString(R.string.pref_mode_nfc_title)
             AutomationModeStore.Mode.QR -> getString(R.string.pref_mode_qr_title)
             AutomationModeStore.Mode.BARCODE -> getString(R.string.pref_mode_barcode_title)
+            AutomationModeStore.Mode.PARTNER -> getString(R.string.pref_mode_partner_title)
             AutomationModeStore.Mode.MIXED -> getString(R.string.pref_mode_mixed_title)
         }
     }

@@ -35,6 +35,7 @@ import com.oliver.loqin.platform.receiver.bluetooth.BluetoothTriggerMonitor
 import com.oliver.loqin.platform.receiver.location.LocationTriggerMonitor
 import com.oliver.loqin.platform.receiver.wifi.WifiTriggerMonitor
 import com.oliver.loqin.security.AppLockManager
+import com.oliver.loqin.security.PartnerCodeStore
 import com.oliver.loqin.util.LocaleHelper
 import com.oliver.loqin.util.AdvancedProtectionCompat
 import com.oliver.loqin.util.FrameworkApi34Compat
@@ -128,6 +129,9 @@ class LoqInApp : Application() {
 
             // Schedule phone modes (Do Not Disturb, black and white…) may have changed while the app was not running.
             runCatching { PhoneModeController.sync(appContext) }
+
+            // Carry the partner code's "latest time seen" mark forward before any reboot.
+            runCatching { PartnerCodeStore.noteTime(appContext) }
 
             // Reconcile the full Accessibility runtime health and, on Android 16 Advanced Protection devices, the limited UsageEvents fallback when needed.
             if (SwitchModeStore.isEnabled(appContext)) {

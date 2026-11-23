@@ -172,6 +172,8 @@ import java.util.Locale
 import java.text.DateFormat
 import com.oliver.loqin.data.prefs.BlockedTimeStore
 import com.oliver.loqin.data.prefs.BlockCountStore
+import com.oliver.loqin.feature.partner.PartnerCodePrompt
+import com.oliver.loqin.security.PartnerCodeStore
 import com.oliver.loqin.ui.widgets.FoqosHeatmapView
 import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
@@ -747,6 +749,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        PartnerCodeStore.noteTime(this)
         openBreakSheetIfAsked()
         runPendingQuickAction()
         syncScanQuickActions()
@@ -1269,8 +1272,27 @@ class MainActivity : AppCompatActivity() {
             AutomationModeStore.canButtonEnable(this)
         }
         if (!canChange) {
+            val scanAllowed = AutomationModeStore.isQrAllowed(this) || AutomationModeStore.isBarcodeAllowed(this)
+            val partnerReady = AutomationModeStore.isPartnerAllowed(this) && PartnerCodeStore.isSetUp(this)
+            // Only offer scanning next to the partner code when a code to scan actually exists.
+            val scanReady = (AutomationModeStore.isQrAllowed(this) && !AutomationModeStore.isQrSetupMissing(this)) ||
+                (AutomationModeStore.isBarcodeAllowed(this) && !AutomationModeStore.isBarcodeSetupMissing(this))
+            if (enabled && partnerReady && scanReady) {
+                showLoqInOptionDialog(
+                    title = getString(R.string.home_choose_unlock_title),
+                    options = listOf(
+                        LoqInDialogOption(getString(R.string.home_choose_unlock_scan), iconRes = R.drawable.qr_code_24),
+                        LoqInDialogOption(getString(R.string.home_choose_unlock_partner), iconRes = R.drawable.partner_24),
+                    ),
+                ) { index -> if (index == 0) openHeaderScanner() else disableWithPartnerCode() }
+                return
+            }
+            if (enabled && partnerReady) {
+                disableWithPartnerCode()
+                return
+            }
             // In a scan mode the code is the way off: open the scanner instead of a dead-end toast.
-            if (enabled && (AutomationModeStore.isQrAllowed(this) || AutomationModeStore.isBarcodeAllowed(this))) {
+            if (enabled && scanAllowed) {
                 snackRoot().showWarnPill(R.string.home_scan_to_disable)
                 openHeaderScanner()
                 return
@@ -1308,6 +1330,22 @@ class MainActivity : AppCompatActivity() {
             }
         }
         updateSwitchState()
+    }
+
+    /** The partner's code is an unlock method like a tag or QR code, so it passes the NFC lock. */
+    private fun disableWithPartnerCode() {
+        PartnerCodePrompt.show(this) {
+            if (SwitchModeStore.isEnabled(this) && SwitchModeStore.setEnabled(this, false, allowNfcBypass = true)) {
+                AppLogStore.append(
+                    this,
+                    "Profiles",
+                    "Manual toggle action=disable via=partner_code profile=${ProfileStore.getCurrent(this)}"
+                )
+                EnableUndoWindow.clear(this)
+                snackRoot().showLoqInStatus(R.string.partner_turned_off)
+            }
+            updateSwitchState()
+        }
     }
 
     private enum class TempSheetMode { DISABLE, ENABLE }
@@ -2423,6 +2461,7 @@ class MainActivity : AppCompatActivity() {
         AutomationModeStore.Mode.NFC -> R.drawable.nfc_24
         AutomationModeStore.Mode.QR -> R.drawable.qr_code_24
         AutomationModeStore.Mode.BARCODE -> R.drawable.barcode_24
+        AutomationModeStore.Mode.PARTNER -> R.drawable.partner_24
         AutomationModeStore.Mode.SCHEDULE -> R.drawable.schedule_24
     }
 
@@ -2431,6 +2470,7 @@ class MainActivity : AppCompatActivity() {
             AutomationModeStore.Mode.NFC -> R.string.blocking_mode_nfc
             AutomationModeStore.Mode.QR -> R.string.blocking_mode_qr
             AutomationModeStore.Mode.BARCODE -> R.string.blocking_mode_barcode
+            AutomationModeStore.Mode.PARTNER -> R.string.blocking_mode_partner
             AutomationModeStore.Mode.SCHEDULE -> R.string.blocking_mode_schedule
         }
     )
@@ -3409,6 +3449,7 @@ class MainActivity : AppCompatActivity() {
             AutomationModeStore.Mode.NFC -> R.string.dashboard_control_mode_nfc
             AutomationModeStore.Mode.QR -> R.string.dashboard_control_mode_qr
             AutomationModeStore.Mode.BARCODE -> R.string.dashboard_control_mode_barcode
+            AutomationModeStore.Mode.PARTNER -> R.string.dashboard_control_mode_partner
             AutomationModeStore.Mode.MIXED -> R.string.dashboard_control_mode_mixed
         }
     }

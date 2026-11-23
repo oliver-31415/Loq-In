@@ -63,6 +63,8 @@ import com.oliver.loqin.data.prefs.SessionMissedNotificationsStore
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.feature.faq.FaqActivity
 import com.oliver.loqin.feature.onboarding.QuickTileHelper
+import com.oliver.loqin.feature.partner.PartnerSetupActivity
+import com.oliver.loqin.security.PartnerCodeStore
 import com.oliver.loqin.theme.AccentColor
 import com.oliver.loqin.theme.CustomAccentApplier
 import com.oliver.loqin.ui.EdgeToEdgeUtils
@@ -159,6 +161,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         val switchModeNfc = findViewById<MaterialSwitch>(R.id.switchModeNfc)
         val switchModeQr = findViewById<MaterialSwitch>(R.id.switchModeQr)
         val switchModeBarcode = findViewById<MaterialSwitch>(R.id.switchModeBarcode)
+        val switchModePartner = findViewById<MaterialSwitch>(R.id.switchModePartner)
         val switchModeMixed = findViewById<MaterialSwitch>(R.id.switchModeMixed)
         val switchAllowButtonEnable = findViewById<MaterialSwitch>(R.id.switchAllowButtonEnable)
 
@@ -170,6 +173,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         val switchMixedAllowNfc = findViewById<MaterialSwitch>(R.id.switchMixedAllowNfc)
         val switchMixedAllowQr = findViewById<MaterialSwitch>(R.id.switchMixedAllowQr)
         val switchMixedAllowBarcode = findViewById<MaterialSwitch>(R.id.switchMixedAllowBarcode)
+        val switchMixedAllowPartner = findViewById<MaterialSwitch>(R.id.switchMixedAllowPartner)
         val switchMixedAllowButton = findViewById<MaterialSwitch>(R.id.switchMixedAllowButton)
         val switchMixedAllowAppPicking = findViewById<MaterialSwitch>(R.id.switchMixedAllowAppPicking)
         val switchMixedAllowProfileSwitching = findViewById<MaterialSwitch>(R.id.switchMixedAllowProfileSwitching)
@@ -204,6 +208,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         val rowModeNfc = findViewById<View>(R.id.rowModeNfc)
         val rowModeQr = findViewById<View>(R.id.rowModeQr)
         val rowModeBarcode = findViewById<View>(R.id.rowModeBarcode)
+        val rowModePartner = findViewById<View>(R.id.rowModePartner)
         val rowModeMixed = findViewById<View>(R.id.rowModeMixed)
         val rowAllowButtonEnable = findViewById<View>(R.id.rowAllowButtonEnable)
 
@@ -211,6 +216,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         val rowMixedAllowNfc = findViewById<View>(R.id.rowMixedAllowNfc)
         val rowMixedAllowQr = findViewById<View>(R.id.rowMixedAllowQr)
         val rowMixedAllowBarcode = findViewById<View>(R.id.rowMixedAllowBarcode)
+        val rowMixedAllowPartner = findViewById<View>(R.id.rowMixedAllowPartner)
         val rowMixedAllowButton = findViewById<View>(R.id.rowMixedAllowButton)
         val rowMixedAllowAppPicking = findViewById<View>(R.id.rowMixedAllowAppPicking)
         val rowMixedAllowProfileSwitching = findViewById<View>(R.id.rowMixedAllowProfileSwitching)
@@ -280,6 +286,13 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             detailsRes = R.string.toggle_detail_mode_barcode
         )
         addInlineDetailsAction(
+            row = rowModePartner,
+            switchView = switchModePartner,
+            titleRes = R.string.pref_mode_partner_title,
+            summaryRes = R.string.pref_mode_partner_summary,
+            detailsRes = R.string.toggle_detail_mode_partner
+        )
+        addInlineDetailsAction(
             row = rowModeMixed,
             switchView = switchModeMixed,
             titleRes = R.string.pref_mode_mixed_title,
@@ -320,6 +333,13 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             titleRes = R.string.pref_mixed_allow_barcode_title,
             summaryRes = R.string.pref_mixed_allow_barcode_summary,
             detailsRes = R.string.toggle_detail_mixed_allow_barcode
+        )
+        addInlineDetailsAction(
+            row = rowMixedAllowPartner,
+            switchView = switchMixedAllowPartner,
+            titleRes = R.string.pref_mixed_allow_partner_title,
+            summaryRes = R.string.pref_mixed_allow_partner_summary,
+            detailsRes = R.string.toggle_detail_mixed_allow_partner
         )
         addInlineDetailsAction(
             row = rowMixedAllowButton,
@@ -412,12 +432,14 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             switchModeNfc,
             switchModeQr,
             switchModeBarcode,
+            switchModePartner,
             switchModeMixed,
             switchAllowButtonEnable,
             switchMixedAllowSchedule,
             switchMixedAllowNfc,
             switchMixedAllowQr,
             switchMixedAllowBarcode,
+            switchMixedAllowPartner,
             switchMixedAllowButton,
             switchMixedAllowAppPicking,
             switchMixedAllowProfileSwitching,
@@ -446,6 +468,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         switchMixedAllowNfc.isChecked = AutomationModeStore.isMixedAllowNfc(ctx)
         switchMixedAllowQr.isChecked = AutomationModeStore.isMixedAllowQr(ctx)
         switchMixedAllowBarcode.isChecked = AutomationModeStore.isMixedAllowBarcode(ctx)
+        switchMixedAllowPartner.isChecked = AutomationModeStore.isMixedAllowPartner(ctx)
         switchMixedAllowButton.isChecked = AutomationModeStore.isMixedAllowButton(ctx)
         switchMixedAllowAppPicking.isChecked = AutomationModeStore.isMixedAllowAppPicking(ctx)
         switchMixedAllowProfileSwitching.isChecked = AutomationModeStore.isMixedAllowProfileSwitching(ctx)
@@ -580,6 +603,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             AutomationModeStore.Mode.NFC -> getString(R.string.pref_mode_nfc_title)
             AutomationModeStore.Mode.QR -> getString(R.string.pref_mode_qr_title)
             AutomationModeStore.Mode.BARCODE -> getString(R.string.pref_mode_barcode_title)
+            AutomationModeStore.Mode.PARTNER -> getString(R.string.pref_mode_partner_title)
             AutomationModeStore.Mode.MIXED -> getString(R.string.pref_mode_mixed_title)
         }
 
@@ -595,12 +619,16 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         fun applyControlModeSelection(mode: AutomationModeStore.Mode, userInitiated: Boolean) {
             AutomationModeStore.setMode(ctx, mode)
             val appliedMode = AutomationModeStore.getMode(ctx)
+            if (userInitiated && appliedMode == AutomationModeStore.Mode.PARTNER && !PartnerCodeStore.isSetUp(ctx)) {
+                startActivity(PartnerSetupActivity.intent(ctx))
+            }
 
             ignoreControlModeListener = true
             switchModeSchedule.isChecked = appliedMode == AutomationModeStore.Mode.SCHEDULE
             switchModeNfc.isChecked = appliedMode == AutomationModeStore.Mode.NFC
             switchModeQr.isChecked = appliedMode == AutomationModeStore.Mode.QR
             switchModeBarcode.isChecked = appliedMode == AutomationModeStore.Mode.BARCODE
+            switchModePartner.isChecked = appliedMode == AutomationModeStore.Mode.PARTNER
             switchModeMixed.isChecked = appliedMode == AutomationModeStore.Mode.MIXED
             ignoreControlModeListener = false
 
@@ -636,6 +664,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             rowMixedAllowNfc.visibility = if (showControlMethods && showMixedOnly) View.VISIBLE else View.GONE
             rowMixedAllowQr.visibility = if (showControlMethods && showMixedOnly) View.VISIBLE else View.GONE
             rowMixedAllowBarcode.visibility = if (showControlMethods && showMixedOnly) View.VISIBLE else View.GONE
+            rowMixedAllowPartner.visibility = if (showControlMethods && showMixedOnly) View.VISIBLE else View.GONE
             rowMixedAllowButton.visibility = if (showControlMethods) View.VISIBLE else View.GONE
 
 
@@ -680,6 +709,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         rowModeNfc.setOnClickListener { onControlModeRowClicked(AutomationModeStore.Mode.NFC) }
         rowModeQr.setOnClickListener { onControlModeRowClicked(AutomationModeStore.Mode.QR) }
         rowModeBarcode.setOnClickListener { onControlModeRowClicked(AutomationModeStore.Mode.BARCODE) }
+        rowModePartner.setOnClickListener { onControlModeRowClicked(AutomationModeStore.Mode.PARTNER) }
         rowModeMixed.setOnClickListener { onControlModeRowClicked(AutomationModeStore.Mode.MIXED) }
 
         fun bindModeSwitch(sw: MaterialSwitch, mode: AutomationModeStore.Mode) {
@@ -720,6 +750,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         bindModeSwitch(switchModeNfc, AutomationModeStore.Mode.NFC)
         bindModeSwitch(switchModeQr, AutomationModeStore.Mode.QR)
         bindModeSwitch(switchModeBarcode, AutomationModeStore.Mode.BARCODE)
+        bindModeSwitch(switchModePartner, AutomationModeStore.Mode.PARTNER)
         bindModeSwitch(switchModeMixed, AutomationModeStore.Mode.MIXED)
 
         applyControlModeSelection(AutomationModeStore.getMode(ctx), userInitiated = false)
@@ -746,6 +777,9 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             if (AutomationModeStore.isCameraSupported(ctx) && canEditMixedChannels()) {
                 switchMixedAllowBarcode.toggle()
             }
+        }
+        rowMixedAllowPartner.setOnClickListener {
+            if (canEditMixedChannels()) switchMixedAllowPartner.toggle()
         }
         rowMixedAllowButton.setOnClickListener {
             if (canEditMixedChannels()) switchMixedAllowButton.toggle()
@@ -990,6 +1024,20 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             invalidateOptionsMenu()
         }
 
+        switchMixedAllowPartner.setOnCheckedChangeListener { buttonView, isChecked ->
+            if (ignoreMixedChannelListener) return@setOnCheckedChangeListener
+            if (!canEditMixedChannels()) {
+                ignoreMixedChannelListener = true
+                buttonView.isChecked = !isChecked
+                ignoreMixedChannelListener = false
+                return@setOnCheckedChangeListener
+            }
+            AutomationModeStore.setMixedAllowPartner(ctx, isChecked)
+            if (isChecked && !PartnerCodeStore.isSetUp(ctx)) {
+                startActivity(PartnerSetupActivity.intent(ctx))
+            }
+        }
+
         switchMixedAllowButton.setOnCheckedChangeListener { buttonView, isChecked ->
             if (ignoreMixedChannelListener) return@setOnCheckedChangeListener
             if (!canEditMixedChannels()) {
@@ -1208,6 +1256,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
                 AutomationModeStore.Mode.NFC to findViewById<View>(R.id.rowModeNfc),
                 AutomationModeStore.Mode.QR to findViewById<View>(R.id.rowModeQr),
                 AutomationModeStore.Mode.BARCODE to findViewById<View>(R.id.rowModeBarcode),
+                AutomationModeStore.Mode.PARTNER to findViewById<View>(R.id.rowModePartner),
                 AutomationModeStore.Mode.MIXED to findViewById<View>(R.id.rowModeMixed),
             )
             val switchMap = mapOf(
@@ -1215,6 +1264,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
                 AutomationModeStore.Mode.NFC to findViewById<MaterialSwitch>(R.id.switchModeNfc),
                 AutomationModeStore.Mode.QR to findViewById<MaterialSwitch>(R.id.switchModeQr),
                 AutomationModeStore.Mode.BARCODE to findViewById<MaterialSwitch>(R.id.switchModeBarcode),
+                AutomationModeStore.Mode.PARTNER to findViewById<MaterialSwitch>(R.id.switchModePartner),
                 AutomationModeStore.Mode.MIXED to findViewById<MaterialSwitch>(R.id.switchModeMixed),
             )
             val modeSwitchingAllowed = !LoqInAppAccessGuard.isControlSettingsLocked(this)
@@ -1512,6 +1562,8 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             if (showControlMethods && isMixed) View.VISIBLE else View.GONE
         findViewById<View>(R.id.rowMixedAllowBarcode)?.visibility =
             if (showControlMethods && isMixed) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.rowMixedAllowPartner)?.visibility =
+            if (showControlMethods && isMixed) View.VISIBLE else View.GONE
         findViewById<View>(R.id.rowMixedAllowButton)?.visibility =
             if (showControlMethods) View.VISIBLE else View.GONE
         findViewById<View>(R.id.rowMixedAllowAppPicking)?.visibility =
@@ -1535,6 +1587,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             R.id.rowMixedAllowNfc,
             R.id.rowMixedAllowQr,
             R.id.rowMixedAllowBarcode,
+            R.id.rowMixedAllowPartner,
             R.id.rowMixedAllowButton,
             R.id.rowAllowButtonEnable
         ).forEach {
@@ -1546,6 +1599,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             R.id.switchMixedAllowNfc,
             R.id.switchMixedAllowQr,
             R.id.switchMixedAllowBarcode,
+            R.id.switchMixedAllowPartner,
             R.id.switchMixedAllowButton,
             R.id.switchAllowButtonEnable
         ).forEach {
@@ -1633,6 +1687,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
                 R.id.rowMixedAllowNfc,
                 R.id.rowMixedAllowQr,
                 R.id.rowMixedAllowBarcode,
+                R.id.rowMixedAllowPartner,
                 R.id.rowMixedAllowButton,
                 R.id.rowMixedAllowAppPicking,
                 R.id.rowMixedAllowProfileSwitching,

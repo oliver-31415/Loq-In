@@ -50,6 +50,7 @@ import com.oliver.loqin.data.prefs.ScheduleWindow
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.google.android.gms.location.Geofence
 import com.oliver.loqin.platform.phonemode.PhoneModeController
+import com.oliver.loqin.security.PartnerCodeStore
 import java.util.Calendar
 import kotlin.math.abs
 
@@ -65,6 +66,7 @@ class ScheduleReceiver : BroadcastReceiver() {
         } finally {
             // Window ends and schedule switches can start or end a schedule's phone modes.
             runCatching { PhoneModeController.sync(ctx) }
+            runCatching { PartnerCodeStore.noteTime(ctx) }
         }
     }
 

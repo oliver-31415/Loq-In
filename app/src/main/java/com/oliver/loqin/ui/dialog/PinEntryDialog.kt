@@ -81,6 +81,7 @@ object PinEntryDialog {
         private val hairline: Int,
         private val showActive: Boolean,
         private val growOnType: Boolean,
+        private val masked: Boolean = true,
     ) {
         val root = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
@@ -90,7 +91,13 @@ object PinEntryDialog {
             gravity = Gravity.CENTER
         }
         val input = EditText(activity).apply {
-            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            // Codes read out by someone else are easier to check when the digits stay visible.
+            inputType = if (masked) {
+                InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            } else {
+                InputType.TYPE_CLASS_NUMBER
+            }
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             filters = arrayOf(InputFilter.LengthFilter(MAX_LENGTH))
             alpha = 0f
             // A real, non-zero size: a 0x0 editor makes the IME ignore the request.
@@ -235,7 +242,11 @@ object PinEntryDialog {
         private fun render() {
             val len = input.text?.length ?: 0
             for (i in 0 until count) {
-                digits[i].text = if (i < len) "\u25CF" else ""
+                digits[i].text = when {
+                    i >= len -> ""
+                    masked -> "\u25CF"
+                    else -> input.text?.get(i)?.toString().orEmpty()
+                }
                 styleBox(i, len)
             }
         }
@@ -278,9 +289,11 @@ object PinEntryDialog {
         neutralAction: (() -> Unit)? = null,
         onCancel: () -> Unit = {},
         lockoutMessage: (() -> String?)? = null,
+        masked: Boolean = true,
+        iconRes: Int = R.drawable.lock_24,
         onSuccess: () -> Unit,
     ): AlertDialog {
-        val ui = PinUi(activity)
+        val ui = PinUi(activity, iconRes)
         val length = verifyLength.coerceAtLeast(MIN_LENGTH)
         return ui.buildDialog(
             titleRes = titleRes,
@@ -290,8 +303,10 @@ object PinEntryDialog {
             neutralAction = neutralAction,
             onCancel = onCancel,
         ) { errorView, _, hooks ->
-            val row = ui.newRow(showActive = true, growOnType = false)
+            val row = ui.newRow(showActive = true, growOnType = false, masked = masked)
             row.build(length)
+            // Typing during an error's hold must not slip extra digits past the boxes.
+            row.input.filters = arrayOf(InputFilter.LengthFilter(length))
             ui.rowsContainer.addView(row.root)
             row.onChanged = { entered ->
                 if (entered.length == length) {
@@ -398,7 +413,7 @@ object PinEntryDialog {
     // Implementation
     // ---------------------------------------------------------------------
 
-    private class PinUi(val activity: Activity) {
+    private class PinUi(val activity: Activity, val iconRes: Int = R.drawable.lock_24) {
         val dp: (Float) -> Int = { value ->
             (value * activity.resources.displayMetrics.density + 0.5f).toInt()
         }
@@ -426,7 +441,7 @@ object PinEntryDialog {
         private var dialog: AlertDialog? = null
         private var completed = false
 
-        fun newRow(showActive: Boolean, growOnType: Boolean) = Row(
+        fun newRow(showActive: Boolean, growOnType: Boolean, masked: Boolean = true) = Row(
             activity = activity,
             dp = dp,
             availableDp = availableDp,
@@ -437,6 +452,7 @@ object PinEntryDialog {
             hairline = hairline,
             showActive = showActive,
             growOnType = growOnType,
+            masked = masked,
         )
 
         fun complete(action: () -> Unit) {
@@ -469,7 +485,7 @@ object PinEntryDialog {
                     }
                     addView(
                         ImageView(activity).apply {
-                            setImageResource(R.drawable.lock_24)
+                            setImageResource(iconRes)
                             ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(accent))
                         },
                         FrameLayout.LayoutParams(dp(22f), dp(22f)).apply { gravity = Gravity.CENTER }

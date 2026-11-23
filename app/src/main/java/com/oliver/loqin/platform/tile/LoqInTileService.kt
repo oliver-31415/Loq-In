@@ -34,6 +34,7 @@ import com.oliver.loqin.data.prefs.EmergencyBypassStore
 import com.oliver.loqin.data.prefs.ProfileStore
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.feature.entry.QuickActionIconFactory
+import com.oliver.loqin.security.PartnerCodeStore
 
 class LoqInTileService : TileService() {
 
@@ -55,9 +56,24 @@ class LoqInTileService : TileService() {
         val ctx = this
         val currentlyEnabled = SwitchModeStore.isEnabled(ctx)
         val canChange = if (currentlyEnabled) {
-            AutomationModeStore.isTileAllowed(ctx)
+            // Same lockout safety as Home: no usable way off has been set up yet.
+            AutomationModeStore.isTileAllowed(ctx) ||
+                AutomationModeStore.shouldAllowManualDisableForMissingScanSetup(ctx)
         } else {
             AutomationModeStore.isTileAllowed(ctx) || AutomationModeStore.isButtonEnableAllowed(ctx)
+        }
+
+        if (!canChange && currentlyEnabled &&
+            AutomationModeStore.isPartnerAllowed(ctx) && PartnerCodeStore.isSetUp(ctx)
+        ) {
+            // The partner's code is typed in the app: open Home, which asks for it.
+            AppLogStore.append(ctx, "QuickSettings", "action_result action=disable result=deferred reason=partner_code")
+            launchAndCollapse(
+                QuickActionReceiver.openAppForAction(ctx) {
+                    putExtra(QuickActionReceiver.EXTRA_PENDING_DISABLE, true)
+                }
+            )
+            return
         }
 
         if (!canChange) {

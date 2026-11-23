@@ -117,6 +117,7 @@ class ActiveTimerWidgetProvider : AppWidgetProvider() {
                     AutomationModeStore.Mode.NFC -> R.drawable.nfc_24
                     AutomationModeStore.Mode.QR -> R.drawable.qr_code_24
                     AutomationModeStore.Mode.BARCODE -> R.drawable.barcode_24
+                    AutomationModeStore.Mode.PARTNER -> R.drawable.partner_24
                     AutomationModeStore.Mode.SCHEDULE -> R.drawable.schedule_24
                 }
 
@@ -223,6 +224,7 @@ class ActiveTimerWidgetProvider : AppWidgetProvider() {
                     AutomationModeStore.Mode.NFC -> R.string.blocking_mode_nfc
                     AutomationModeStore.Mode.QR -> R.string.blocking_mode_qr
                     AutomationModeStore.Mode.BARCODE -> R.string.blocking_mode_barcode
+                    AutomationModeStore.Mode.PARTNER -> R.string.blocking_mode_partner
                     AutomationModeStore.Mode.SCHEDULE -> R.string.blocking_mode_schedule
                 }
             )
