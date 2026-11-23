@@ -114,8 +114,10 @@ object EmergencyBypassStore {
         if (!canUseToday(context)) {
             return false
         }
-        enable(context, minutes)
+        // Mark the day first: enable() lets other state read isActive(), and an unmarked day
+        // reads as yesterday's leftover and is cleared.
         markUsedToday(context)
+        enable(context, minutes)
         EmergencyUnlockCountStore.incrementToday(context)
         return true
     }

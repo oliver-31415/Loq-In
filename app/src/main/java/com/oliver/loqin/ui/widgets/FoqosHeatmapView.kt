@@ -86,6 +86,26 @@ class FoqosHeatmapView @JvmOverloads constructor(
     /** Grid geometry, computed in onSizeChanged. */
     private var labelHeight = 0f
     private var cellSize = 0f
+    private var cellHeight = 0f
+
+    /**
+     * Pixels taken off the natural (square-cell) height so a screen that is only just too short
+     * doesn't scroll. Cells keep their width and get a little shorter; see [maxHeightTrim].
+     */
+    var heightTrim: Int = 0
+        set(value) {
+            val clamped = value.coerceIn(0, maxHeightTrim())
+            if (field == clamped) return
+            field = clamped
+            requestLayout()
+        }
+
+    /** The most [heightTrim] may take: cells stay at least 78% as tall as they are wide. */
+    fun maxHeightTrim(): Int {
+        val w = width.takeIf { it > 0 } ?: return 0
+        val cell = (w - paddingLeft - paddingRight - dp(3f) * (COLS - 1)) / COLS
+        return (ROWS * cell * 0.22f).toInt().coerceAtLeast(0)
+    }
     private var gap = 0f
     private var offsetX = 0f
 
@@ -187,13 +207,17 @@ class FoqosHeatmapView @JvmOverloads constructor(
         gap = dp(3f)
         val availW = w - paddingLeft - paddingRight
         val availH = h - paddingTop - paddingBottom
-        cellSize = max(
-            0f,
-            minOf(
-                (availW - gap * (COLS - 1)) / COLS,
-                (availH - labelHeight * ROWS - gap * (ROWS - 1)) / ROWS
-            )
-        )
+        val widthCell = (availW - gap * (COLS - 1)) / COLS
+        val heightCell = (availH - labelHeight * ROWS - gap * (ROWS - 1)) / ROWS
+        // A trimmed view keeps full-width cells and only shortens them; otherwise cells are
+        // square and fit both ways.
+        if (heightTrim > 0) {
+            cellSize = max(0f, widthCell)
+            cellHeight = max(0f, minOf(widthCell, heightCell))
+        } else {
+            cellSize = max(0f, minOf(widthCell, heightCell))
+            cellHeight = cellSize
+        }
         // Center the grid horizontally when the height constraint shrank the cells.
         val gridW = COLS * cellSize + (COLS - 1) * gap
         offsetX = ((availW - gridW) / 2f).coerceAtLeast(0f)
@@ -202,7 +226,7 @@ class FoqosHeatmapView @JvmOverloads constructor(
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec).coerceAtLeast(paddingLeft + paddingRight)
         val cell = (w - paddingLeft - paddingRight - dp(3f) * (COLS - 1)) / COLS
-        val h = ROWS * (labelHeight + cell) + (ROWS - 1) * dp(3f) + paddingTop + paddingBottom
+        val h = ROWS * (labelHeight + cell) + (ROWS - 1) * dp(3f) + paddingTop + paddingBottom - heightTrim
         setMeasuredDimension(
             w,
             resolveSize(h.toInt().coerceAtLeast(minHeightHint()), heightMeasureSpec)
@@ -221,8 +245,8 @@ class FoqosHeatmapView @JvmOverloads constructor(
             val row = i / COLS
 
             val left = paddingLeft + offsetX + col * (cellSize + gap)
-            val top = paddingTop + row * (labelHeight + cellSize + gap) + labelHeight
-            cellRect.set(left, top, left + cellSize, top + cellSize)
+            val top = paddingTop + row * (labelHeight + cellHeight + gap) + labelHeight
+            cellRect.set(left, top, left + cellSize, top + cellHeight)
 
             cal.timeInMillis = cellDates[i]
             val dayLabel = cal.get(Calendar.DAY_OF_MONTH).toString()
@@ -232,14 +256,14 @@ class FoqosHeatmapView @JvmOverloads constructor(
             canvas.drawText(
                 dayLabel,
                 left + cellSize / 2f,
-                paddingTop + row * (labelHeight + cellSize + gap) + labelHeight - dp(2f),
+                paddingTop + row * (labelHeight + cellHeight + gap) + labelHeight - dp(2f),
                 labelPaint
             )
 
             val v = valueFor(i)
             val isFuture = v < 0L && cellDates[i] > todayMillis
             cellPaint.color = colorFor(v)
-            val radius = cellSize * 0.26f
+            val radius = minOf(cellSize, cellHeight) * 0.26f
             canvas.drawRoundRect(cellRect, radius, radius, cellPaint)
 
             if (cellDates[i] == todayMillis || (!isFuture && i == selectedCell)) {
@@ -251,7 +275,7 @@ class FoqosHeatmapView @JvmOverloads constructor(
             if (v > 0L) {
                 numberPaint.color = onBucketColor(v)
                 val x = left + cellSize / 2f
-                val y = top + cellSize / 2f - (numberPaint.descent() + numberPaint.ascent()) / 2f
+                val y = top + cellHeight / 2f - (numberPaint.descent() + numberPaint.ascent()) / 2f
                 canvas.drawText(durationLabel(v), x, y, numberPaint)
             }
         }
@@ -278,7 +302,7 @@ class FoqosHeatmapView @JvmOverloads constructor(
                 val y = event.y - paddingTop
                 if (x < 0 || y < 0) return performClick()
                 val col = (x / (cellSize + gap)).toInt()
-                val pitch = labelHeight + cellSize + gap
+                val pitch = labelHeight + cellHeight + gap
                 val row = (y / pitch).toInt()
                 if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return performClick()
                 val idx = row * COLS + col
