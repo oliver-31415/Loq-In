@@ -16,7 +16,7 @@
         android:paddingStart="@dimen/page_margin"
         android:paddingTop="0dp"
         android:paddingEnd="@dimen/page_margin"
-        android:paddingBottom="@dimen/page_bottom_padding"
+        android:paddingBottom="16dp"
         android:clipToPadding="false"
         android:fillViewport="true"
         android:overScrollMode="never">
@@ -189,10 +189,12 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
+            <!-- Small: the Profile header row below already has its own breathing room, and Home
+                 should fit tall phones without scrolling. -->
             <Space
                 android:id="@+id/spaceBeforeStatusCard"
                 android:layout_width="1dp"
-                android:layout_height="@dimen/block_gap" />
+                android:layout_height="4dp" />
 
             <!-- Status/primary action: the Profile section straight on the page (header, hero,
                  break / emergency tiles), so its edges line up with the heatmap card above. -->

@@ -514,10 +514,6 @@ class MainActivity : AppCompatActivity() {
         }
         applyHeatmapLegend()
         activityHeatmap.onDaySelected = { index -> onHeatmapDaySelected(index) }
-        // A page only a little taller than the screen shouldn't scroll: the heatmap cells give up
-        // that bit of height instead.
-        layoutHomeRoot.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitHomeToScreen() }
-        scrollMain.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> fitHomeToScreen() }
         refreshActivityHeatmap()
 
         profileRowsContainer = findViewById(R.id.profileRowsContainer)
@@ -2127,19 +2123,6 @@ class MainActivity : AppCompatActivity() {
     // =========================
     // Activity heatmap (Foqos BlockedSessionsHabitTracker equivalent)
     // =========================
-    private fun fitHomeToScreen() {
-        val viewport = scrollMain.height - scrollMain.paddingTop - scrollMain.paddingBottom
-        val trim = activityHeatmap.heightTrim
-        val want = if (viewport <= 0 || !activityHeatmap.isShown) {
-            0
-        } else {
-            // The page's height with square cells, against the room the screen has.
-            val overflow = layoutHomeRoot.height + trim - viewport
-            if (overflow in 1..activityHeatmap.maxHeightTrim()) overflow else 0
-        }
-        if (want != trim) scrollMain.post { activityHeatmap.heightTrim = want }
-    }
-
     private fun refreshActivityHeatmap() {
         if (!::activityHeatmap.isInitialized) {
             return
