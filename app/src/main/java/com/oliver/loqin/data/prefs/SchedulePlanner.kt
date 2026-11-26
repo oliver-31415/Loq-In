@@ -69,8 +69,9 @@ object SchedulePlanner {
 
         // Location schedules are transition-driven and do not have a predictable "next" boundary, so exclude them from the next-schedule preview/alarm planner entirely.
         // Wi-Fi/Bluetooth schedules may still contribute a next boundary when they have an actual time window.
+        // A routine needs its window's boundaries only when time is one of its conditions.
         val timeBased = all.filter { s ->
-            !s.isLocationSchedule()
+            if (s.routine) s.routineTime else !s.isLocationSchedule()
         }.filterNot { s ->
             val isConn = !s.wifiSsid.isNullOrBlank() || !s.btDeviceName.isNullOrBlank() || !s.btDeviceAddress.isNullOrBlank()
             isConn && s.startMinutes == 0 && s.endMinutes >= 1439

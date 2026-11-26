@@ -1795,7 +1795,7 @@ class MainActivity : AppCompatActivity() {
 
         val activeRangeId = runCatching { ScheduleRuntimeStore.getActiveRangeScheduleId(this) }.getOrDefault(-1)
         val activeSchedule = runCatching { ScheduleStore.getAll(this).firstOrNull { it.id == activeRangeId } }.getOrNull()
-        if (activeSchedule?.isLocationSchedule() == true && (24L * 60L * 60L * 1000L) <= maxAllowedMs) {
+        if (activeSchedule?.isLocationSchedule() == true && !activeSchedule.routine && (24L * 60L * 60L * 1000L) <= maxAllowedMs) {
             options += PauseUntilOption(getString(R.string.dashboard_pause_until_leave_location)) {
                 PauseUntilStore.markUntilLocationExit(this, activeSchedule.id)
                 ScheduleRuntimeStore.setManualSchedulePauseActive(this, true, activeSchedule.id)

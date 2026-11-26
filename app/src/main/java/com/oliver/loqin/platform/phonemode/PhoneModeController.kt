@@ -38,6 +38,7 @@ import com.oliver.loqin.data.prefs.EmergencyBypassStore
 import com.oliver.loqin.data.prefs.PhoneMode
 import com.oliver.loqin.data.prefs.PhoneModeStore
 import com.oliver.loqin.data.prefs.ScheduleInsights
+import com.oliver.loqin.data.prefs.ScheduleRuntimeStore
 import com.oliver.loqin.data.prefs.ScheduleStore
 import com.oliver.loqin.data.prefs.ScheduleWindow
 import com.oliver.loqin.data.prefs.SwitchModeStore
@@ -115,6 +116,7 @@ object PhoneModeController {
     private data class Desired(val schedule: ScheduleStore.Schedule, val modes: Set<PhoneMode>)
 
     private fun isTimeWindow(s: ScheduleStore.Schedule): Boolean =
+        !s.routine &&
         s.action == ScheduleStore.Action.ENABLE_AND_DISABLE &&
             s.wifiSsid.isNullOrBlank() &&
             s.btDeviceName.isNullOrBlank() &&
@@ -145,8 +147,11 @@ object PhoneModeController {
             PhoneModeStore.clearOwner(ctx)
             return null
         }
-        // A time window ends its modes at its end time even when an NFC lock keeps protection on.
-        if (isTimeWindow(s) && !ScheduleWindow.covers(s, now)) {
+        // A time window ends its modes at its end time even when an NFC lock keeps protection on,
+        // and a routine ends them once its conditions stop matching.
+        if ((isTimeWindow(s) && !ScheduleWindow.covers(s, now)) ||
+            (s.routine && !ScheduleRuntimeStore.isRoutineMatching(ctx, s.id))
+        ) {
             PhoneModeStore.clearOwner(ctx)
             return null
         }

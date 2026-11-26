@@ -19,6 +19,8 @@
 package com.oliver.loqin.platform.receiver.schedule
 
 import android.Manifest
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -44,6 +46,7 @@ import com.oliver.loqin.data.prefs.PauseUntilStore
 import com.oliver.loqin.data.prefs.ScheduleExecutionCountStore
 import com.oliver.loqin.data.prefs.ScheduleInsights
 import com.oliver.loqin.data.prefs.SchedulePlanner
+import com.oliver.loqin.data.prefs.RoutineLogic
 import com.oliver.loqin.data.prefs.ScheduleRuntimeStore
 import com.oliver.loqin.data.prefs.ScheduleStore
 import com.oliver.loqin.data.prefs.ScheduleWindow
@@ -83,8 +86,18 @@ class ScheduleReceiver : BroadcastReceiver() {
         val locationScheduleId = intent.getIntExtra(EXTRA_LOCATION_SCHEDULE_ID, -1)
         val locationTransition = intent.getIntExtra(EXTRA_LOCATION_TRANSITION, -1)
         if (locationScheduleId > 0 && locationTransition > 0) {
-            handleLocationTransition(ctx, locationScheduleId, locationTransition)
-            return
+            val routine = ScheduleStore.getAll(ctx).firstOrNull { it.id == locationScheduleId && it.routine }
+            if (routine == null) {
+                handleLocationTransition(ctx, locationScheduleId, locationTransition)
+                return
+            }
+            // A routine's place is a state (inside or not) that joins its other conditions, so
+            // record it and evaluate everything like any other tick.
+            val inside = locationTransition == Geofence.GEOFENCE_TRANSITION_ENTER
+            if (ScheduleRuntimeStore.isPlaceInside(ctx, routine.id) != inside) {
+                AppLogStore.append(ctx, "Schedule", "routine_place id=${routine.id} inside=$inside")
+            }
+            ScheduleRuntimeStore.setPlaceInside(ctx, routine.id, inside)
         }
 
         if (EmergencyBypassStore.isActive(ctx)) {
@@ -127,7 +140,10 @@ class ScheduleReceiver : BroadcastReceiver() {
 
         // "Trigger" schedules (Wi-Fi/BT based) use wifiSsid/btDeviceName/btDeviceAddress.
         val needsWifiSsid = schedules.any { !it.wifiSsid.isNullOrBlank() }
-        val needsBtInfo = schedules.any { !it.btDeviceName.isNullOrBlank() || !it.btDeviceAddress.isNullOrBlank() }
+        val anyBtCondition = schedules.any { it.hasBtCondition() }
+        // Routines read missing Bluetooth info as "not connected" instead of waiting for it, so
+        // their other conditions still count.
+        val needsBtInfo = schedules.any { !it.routine && it.hasBtCondition() }
 
         var ssid = cachedSsid(ctx)
 
@@ -136,7 +152,7 @@ class ScheduleReceiver : BroadcastReceiver() {
         var btConnected = cachedBtConnected(ctx)
         val btAgeMs = btAgeMs(ctx)
 
-        if (needsBtInfo && btConnected && btAgeMs > BT_FRESHNESS_MS && !hasBtStateEvent) {
+        if (anyBtCondition && btConnected && btAgeMs > BT_FRESHNESS_MS && !hasBtStateEvent) {
             // Do not drop an active Bluetooth schedule only because the cache is old.
             // Some cars/Android builds do not emit frequent profile updates while the device remains connected.
             // Explicit disconnect events are still handled immediately below through eventBtConnected=false.
@@ -226,6 +242,33 @@ class ScheduleReceiver : BroadcastReceiver() {
 
         for (s in schedules) {
             val ok = when {
+                s.routine -> {
+                    val matching = RoutineLogic.matches(
+                        s,
+                        RoutineLogic.Inputs(
+                            inTimeWindow = ScheduleWindow.covers(s, now),
+                            insidePlace = ScheduleRuntimeStore.isPlaceInside(ctx, s.id),
+                            onWifi = s.hasWifiCondition() && wifiConnected && ssidMatches(ssid, s.wifiSsid),
+                            onBluetooth = s.hasBtCondition() && btConnected && bluetoothScheduleMatches(
+                                scheduleName = s.btDeviceName,
+                                scheduleAddress = s.btDeviceAddress,
+                                currentName = btName,
+                                currentAddress = btAddr
+                            )
+                        )
+                    )
+                    ScheduleRuntimeStore.setRoutineMatching(ctx, s.id, matching)
+                    if (matching) {
+                        trackConnActivePeriod(ctx, s.id, nowMs)
+                    } else {
+                        val briefBlip = isConnSchedule(s) && connScheduleTimeValid(s, now) &&
+                            nowMs - ScheduleRuntimeStore.getLastConnActiveMs(ctx, s.id) < CONN_EXIT_GRACE_MS
+                        if (!briefBlip) ScheduleRuntimeStore.clearLastFiredToken(ctx, s.id)
+                    }
+                    // Routines only hold "while" actions; anything else would never undo.
+                    matching && isRangeAction(s.action)
+                }
+
                 s.isLocationSchedule() -> false
 
                 !s.wifiSsid.isNullOrBlank() -> {
@@ -337,6 +380,10 @@ class ScheduleReceiver : BroadcastReceiver() {
                 nowMs - ScheduleRuntimeStore.getLastConnActiveMs(ctx, previousActiveRange.id) < CONN_EXIT_GRACE_MS
             if (prevConnBlip) {
                 dbg("Previous conn schedule briefly inactive -> keep override/ownership (id=${previousActiveRange?.id})")
+                // A real disconnect sends no further events, so look again once the grace ends.
+                previousActiveRange?.let { prev ->
+                    scheduleGraceRecheck(ctx, ScheduleRuntimeStore.getLastConnActiveMs(ctx, prev.id) + CONN_EXIT_GRACE_MS + 2_000L)
+                }
                 updateNextAlarmAndNotifyIfChanged(ctx)
                 return
             }
@@ -353,6 +400,7 @@ class ScheduleReceiver : BroadcastReceiver() {
             ScheduleRuntimeStore.clearActiveRangeScheduleId(ctx)
 
             val effectiveLastSource = when {
+                previousActiveRange?.routine == true -> SOURCE_ROUTINE
                 previousActiveRange?.wifiSsid?.isNotBlank() == true -> SOURCE_WIFI
                 (previousActiveRange?.btDeviceName?.isNotBlank() == true || previousActiveRange?.btDeviceAddress?.isNotBlank() == true) -> SOURCE_BT
                 previousActiveRange != null -> SOURCE_TIME
@@ -366,6 +414,9 @@ class ScheduleReceiver : BroadcastReceiver() {
                     SOURCE_WIFI -> hardWifiDisconnect || isTimeBoundaryTick || alarmReason == "boot_watchdog" || alarmReason == "unlock_watchdog"
                     SOURCE_BT -> (hasBtStateEvent && !eventBtConnected) || isTimeBoundaryTick || alarmReason == "boot_watchdog" || alarmReason == "unlock_watchdog"
                     SOURCE_TIME -> true
+                    // A routine re-evaluates every input each tick; brief Wi-Fi/Bluetooth blips
+                    // already returned above.
+                    SOURCE_ROUTINE -> true
                     else -> false
                 }
 
@@ -453,6 +504,7 @@ class ScheduleReceiver : BroadcastReceiver() {
             )
         }
         val source = when {
+            target.routine -> SOURCE_ROUTINE
             !target.wifiSsid.isNullOrBlank() -> SOURCE_WIFI
             !target.btDeviceName.isNullOrBlank() || !target.btDeviceAddress.isNullOrBlank() -> SOURCE_BT
             else -> SOURCE_TIME
@@ -978,6 +1030,8 @@ class ScheduleReceiver : BroadcastReceiver() {
     }
 
     private fun scheduleSourcePriority(s: ScheduleStore.Schedule): Int = when {
+        // A routine is the most specific: it names several conditions at once.
+        s.routine -> 4
         s.isLocationSchedule() -> 3
         !s.wifiSsid.isNullOrBlank() || !s.btDeviceName.isNullOrBlank() || !s.btDeviceAddress.isNullOrBlank() -> 2
         else -> 1
@@ -1038,6 +1092,21 @@ class ScheduleReceiver : BroadcastReceiver() {
         return !s.wifiSsid.isNullOrBlank() ||
             !s.btDeviceName.isNullOrBlank() ||
             !s.btDeviceAddress.isNullOrBlank()
+    }
+
+    /** One tick at [atMs], replacing any earlier one; inexact is fine, it only ends a grace period. */
+    private fun scheduleGraceRecheck(ctx: Context, atMs: Long) {
+        val am = ctx.getSystemService(AlarmManager::class.java) ?: return
+        val pi = PendingIntent.getBroadcast(
+            ctx,
+            GRACE_RECHECK_RC,
+            Intent(ctx, ScheduleReceiver::class.java).apply {
+                action = ACTION_TICK
+                putExtra("alarm_reason", "conn_grace_recheck")
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        runCatching { am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMs, pi) }
     }
 
     private fun trackConnActivePeriod(ctx: Context, scheduleId: Int, nowMs: Long) {
@@ -1271,6 +1340,7 @@ class ScheduleReceiver : BroadcastReceiver() {
         private const val SOURCE_BT = "bt"
         private const val SOURCE_TIME = "time"
         private const val SOURCE_LOCATION = "location"
+        private const val SOURCE_ROUTINE = "routine"
         private const val LOCATION_DUPLICATE_TRANSITION_WINDOW_MS = 60_000L
         private const val SINGLE_FIRE_WINDOW_MS = 90_000L
         // Connection schedules (Wi-Fi/BT) re-evaluate on every tick. Brief connectivity
@@ -1279,5 +1349,7 @@ class ScheduleReceiver : BroadcastReceiver() {
         // the schedule as if it were a fresh connect. Exits only count after sustained
         // inactivity; real day/time-window ends still exit immediately.
         private const val CONN_EXIT_GRACE_MS = 60_000L
+        // SchedulePlanner uses 42-44.
+        private const val GRACE_RECHECK_RC = 45
     }
 }

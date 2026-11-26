@@ -238,6 +238,12 @@
             android:label="@string/schedules_location_map_picker_title"
             android:parentActivityName=".feature.schedule.SchedulesActivity" />
 
+        <activity
+            android:name=".feature.schedule.RoutineEditorActivity"
+            android:exported="false"
+            android:label="@string/routine_type"
+            android:parentActivityName=".feature.schedule.SchedulesActivity" />
+
         <!-- First-run onboarding flow -->
         <activity android:screenOrientation="portrait"
             android:name=".feature.onboarding.OnboardingActivity"

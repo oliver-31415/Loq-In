@@ -154,7 +154,7 @@ import com.oliver.loqin.data.prefs.FeatureFlagStore
 
 class SchedulesActivity : AppCompatActivity() {
 
-    private enum class NewScheduleMode { TIME, WIFI, BT, LOCATION }
+    private enum class NewScheduleMode { TIME, WIFI, BT, LOCATION, ROUTINE }
     private enum class Kind { TIME, WIFI, BT, LOCATION }
     private enum class TimeMode { SINGLE, TIME_RANGE, DATE_RANGE }
 
@@ -456,7 +456,11 @@ class SchedulesActivity : AppCompatActivity() {
             onToggleSelection = { id -> toggleSelection(id) },
             onEdit = { schedule ->
                 if (!denyScheduleEditWithPopover()) {
-                    showScheduleDialog(existing = schedule, preselectedMode = null)
+                    if (schedule.routine) {
+                        startActivity(RoutineEditorActivity.intent(this, schedule.id, targetProfile))
+                    } else {
+                        showScheduleDialog(existing = schedule, preselectedMode = null)
+                    }
                 }
             },
             getTargetProfile = { targetProfile },
@@ -755,6 +759,15 @@ class SchedulesActivity : AppCompatActivity() {
                         NewScheduleMode.LOCATION
                     )
                 )
+                // Routines hold "while" actions, which an NFC lock does not allow either.
+                add(
+                    TypeItem(
+                        getString(R.string.routine_type),
+                        getString(R.string.routine_type_desc),
+                        R.drawable.layers_24,
+                        NewScheduleMode.ROUTINE
+                    )
+                )
             }
         }
 
@@ -802,6 +815,7 @@ class SchedulesActivity : AppCompatActivity() {
                 NewScheduleMode.WIFI -> showScheduleDialog(null, NewScheduleMode.WIFI)
                 NewScheduleMode.BT -> showScheduleDialog(null, NewScheduleMode.BT)
                 NewScheduleMode.LOCATION -> showScheduleDialog(null, NewScheduleMode.LOCATION)
+                NewScheduleMode.ROUTINE -> startActivity(RoutineEditorActivity.intent(this, null, targetProfile))
             }
         }
 
@@ -2921,6 +2935,8 @@ class SchedulesActivity : AppCompatActivity() {
                     existing?.type == ScheduleStore.Type.ONE_TIME -> 2
                     existing?.action == ScheduleStore.Action.ENABLE_AND_DISABLE ||
                         existing?.action == ScheduleStore.Action.DISABLE_AND_ENABLE -> 1
+                    // A new time schedule is a start and an end; "Single time" is the special case.
+                    existing == null -> 1
                     else -> 0
                 }
             }
@@ -4363,7 +4379,23 @@ private class ScheduleViewHolder(
         if (!s.enabled) subtitleParts.add(0, ctx.getString(R.string.state_off))
         else if (timeOnly && !today) subtitleParts += ctx.getString(R.string.schedules_row_not_today)
 
-        title.text = displayTitle
+        if (s.routine) {
+            // A routine names its conditions instead of one trigger.
+            icon.setImageResource(R.drawable.layers_24)
+            subtitleParts.clear()
+            if (!s.enabled) subtitleParts += ctx.getString(R.string.state_off)
+            subtitleParts += RoutineText.summary(ctx, s)
+            if (s.action != ScheduleStore.Action.ENABLE_AND_DISABLE) subtitleParts += actionLabel
+            if (activeTargetProfile == null && s.profile.isNotBlank()) subtitleParts += s.profile
+            if (rowModes.isNotEmpty() && PhoneModeController.actionCanOwnModes(s.action)) {
+                val first = ctx.getString(phoneModeLabelRes(rowModes.first()))
+                subtitleParts += if (rowModes.size == 1) first else {
+                    ctx.getString(R.string.phone_modes_row_more_fmt, first, rowModes.size - 1)
+                }
+            }
+        }
+        val shownTitle = if (s.routine && !hasExplicitTitle) ctx.getString(R.string.routine_type) else displayTitle
+        title.text = shownTitle
         title.setTextColor(
             if (s.enabled) MaterialColors.getColor(itemView, com.google.android.material.R.attr.colorOnSurface)
             else secondary
@@ -4384,7 +4416,7 @@ private class ScheduleViewHolder(
 
         // The 24h strip only means something for a time window; Wi-Fi/Bluetooth/location rows
         // and all-day schedules say it in words.
-        timeline.isVisible = timeOnly && hasWindow
+        timeline.isVisible = timeOnly && hasWindow && !s.routine
         if (timeline.isVisible) {
             val track = ColorUtils.blendARGB(surface, secondary, 0.22f)
             val lit = s.enabled && today
@@ -4399,7 +4431,7 @@ private class ScheduleViewHolder(
         }
 
         itemView.contentDescription = listOfNotNull(
-            displayTitle,
+            shownTitle,
             if (isActive) ctx.getString(R.string.schedules_row_active) else null,
             sub.text.takeIf { sub.isVisible },
         ).joinToString(", ")

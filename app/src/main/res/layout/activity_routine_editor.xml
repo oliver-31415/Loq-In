@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Routine editor: If (conditions joined by All or Any) → Then (profile, on or off, phone modes). -->
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical">
+
+    <com.google.android.material.appbar.AppBarLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/foqos_bg"
+        android:fitsSystemWindows="true"
+        app:liftOnScroll="false">
+
+        <com.google.android.material.appbar.MaterialToolbar
+            android:id="@+id/toolbar"
+            style="@style/LoqIn.TopBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="?attr/actionBarSize"
+            app:navigationIcon="@drawable/keyboard_arrow_left_24"
+            app:title="@string/routine_new_title" />
+    </com.google.android.material.appbar.AppBarLayout>
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/scrollRoutine"
+        style="@style/LoqIn.PageContent"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:id="@+id/layoutRoutineName"
+                style="@style/LoqIn.SheetField"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:hint="@string/routine_name_hint"
+                app:startIconDrawable="@drawable/edit_24">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/editRoutineName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:importantForAutofill="no"
+                    android:inputType="textCapSentences"
+                    android:maxLines="1"
+                    android:minHeight="52dp" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <!-- If -->
+            <TextView
+                style="@style/LoqIn.SectionHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:text="@string/routine_if" />
+
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardRoutineGate"
+                style="@style/LoqIn.PageCard"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/block_gap"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="8dp">
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/toggleRoutineGate"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnRoutineAll"
+                            style="@style/LoqIn.Segment"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/routine_gate_all" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnRoutineAny"
+                            style="@style/LoqIn.Segment"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/routine_gate_any" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <TextView
+                        android:id="@+id/tvRoutineGateSummary"
+                        style="@style/LoqIn.RowSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="12dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginEnd="12dp"
+                        android:layout_marginBottom="8dp"
+                        android:accessibilityLiveRegion="polite" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
+
+            <com.oliver.loqin.ui.widgets.ListGroupLayout
+                android:id="@+id/groupRoutineConditions"
+                style="@style/LoqIn.ListGroup" />
+
+            <!-- Then -->
+            <TextView
+                style="@style/LoqIn.SectionHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:text="@string/routine_then" />
+
+            <com.oliver.loqin.ui.widgets.ListGroupLayout
+                android:id="@+id/groupRoutineThen"
+                style="@style/LoqIn.ListGroup" />
+
+            <TextView
+                android:id="@+id/tvRoutineEnds"
+                style="@style/LoqIn.RowSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <LinearLayout
+        android:id="@+id/bottomBarRoutine"
+        style="@style/LoqIn.BottomBar">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnSaveRoutine"
+            style="@style/LoqIn.Button"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/routine_save" />
+    </LinearLayout>
+</LinearLayout>

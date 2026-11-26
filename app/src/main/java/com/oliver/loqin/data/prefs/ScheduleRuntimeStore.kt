@@ -268,6 +268,33 @@ object ScheduleRuntimeStore {
         }
     }
 
+    // Routines: whether the phone was last seen inside the routine's place (geofence state), and
+    // whether the routine's conditions matched on the last evaluation.
+    private const val KEY_PLACE_INSIDE_PREFIX = "routine_place_inside_" // + scheduleId -> bool
+    private const val KEY_ROUTINE_MATCHING_PREFIX = "routine_matching_" // + scheduleId -> bool
+
+    fun isPlaceInside(ctx: Context, scheduleId: Int): Boolean =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_PLACE_INSIDE_PREFIX + scheduleId, false)
+
+    fun setPlaceInside(ctx: Context, scheduleId: Int, inside: Boolean) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            if (inside) putBoolean(KEY_PLACE_INSIDE_PREFIX + scheduleId, true)
+            else remove(KEY_PLACE_INSIDE_PREFIX + scheduleId)
+        }
+    }
+
+    fun isRoutineMatching(ctx: Context, scheduleId: Int): Boolean =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ROUTINE_MATCHING_PREFIX + scheduleId, false)
+
+    fun setRoutineMatching(ctx: Context, scheduleId: Int, matching: Boolean) {
+        val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (sp.getBoolean(KEY_ROUTINE_MATCHING_PREFIX + scheduleId, false) == matching) return
+        sp.edit {
+            if (matching) putBoolean(KEY_ROUTINE_MATCHING_PREFIX + scheduleId, true)
+            else remove(KEY_ROUTINE_MATCHING_PREFIX + scheduleId)
+        }
+    }
+
     private const val KEY_CONN_ARMED_PREFIX = "conn_armed_"
 
     fun isConnArmed(ctx: Context, scheduleId: Int): Boolean {

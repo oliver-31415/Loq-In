@@ -306,7 +306,8 @@ object LocationTriggerMonitor {
                         val lat = s.locationLat ?: continue
                         val lng = s.locationLng ?: continue
                         val trigger = s.locationTrigger ?: continue
-                        if (trigger != ScheduleStore.LocationTrigger.ENTER &&
+                        if (!s.routine &&
+                            trigger != ScheduleStore.LocationTrigger.ENTER &&
                             trigger != ScheduleStore.LocationTrigger.ENTER_EXIT
                         ) continue
 
@@ -324,24 +325,25 @@ object LocationTriggerMonitor {
                             distance
                         )
 
-                        if (distance[0] <= radius) {
-                            AppLogStore.append(
-                                context,
-                                "Location",
-                                "Initial location inside geofence id=${s.id} distance=${distance[0].toInt()}m radius=${radius.toInt()}m accuracyBuffer=${accuracyBuffer.toInt()}m"
-                            )
-                            context.sendBroadcast(
-                                Intent(context, ScheduleReceiver::class.java).apply {
-                                    action = ScheduleReceiver.ACTION_TICK
-                                    putExtra(ScheduleReceiver.EXTRA_LOCATION_SCHEDULE_ID, s.id)
-                                    putExtra(
-                                        ScheduleReceiver.EXTRA_LOCATION_TRANSITION,
-                                        Geofence.GEOFENCE_TRANSITION_ENTER
-                                    )
-                                    putExtra("location_initial_check", true)
-                                }
-                            )
+                        val transition = when {
+                            distance[0] <= radius -> Geofence.GEOFENCE_TRANSITION_ENTER
+                            // A routine's place is a state, so "outside" has to be said too.
+                            s.routine && distance[0] > configuredRadius -> Geofence.GEOFENCE_TRANSITION_EXIT
+                            else -> continue
                         }
+                        AppLogStore.append(
+                            context,
+                            "Location",
+                            "Initial location ${if (transition == Geofence.GEOFENCE_TRANSITION_ENTER) "inside" else "outside"} geofence id=${s.id} distance=${distance[0].toInt()}m radius=${radius.toInt()}m accuracyBuffer=${accuracyBuffer.toInt()}m"
+                        )
+                        context.sendBroadcast(
+                            Intent(context, ScheduleReceiver::class.java).apply {
+                                action = ScheduleReceiver.ACTION_TICK
+                                putExtra(ScheduleReceiver.EXTRA_LOCATION_SCHEDULE_ID, s.id)
+                                putExtra(ScheduleReceiver.EXTRA_LOCATION_TRANSITION, transition)
+                                putExtra("location_initial_check", true)
+                            }
+                        )
                     }
                 }
                 .addOnFailureListener { t ->

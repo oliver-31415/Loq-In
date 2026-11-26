@@ -41,6 +41,8 @@ object ScheduleNext {
     fun find(context: Context, include: (ScheduleStore.Schedule) -> Boolean = { true }): Boundary? {
         val schedules = ScheduleStore.getAll(context)
             .filter { it.enabled && include(it) }
+            // A routine without a time condition has no clock boundary either.
+            .filterNot { it.routine && !it.routineTime }
             .filterNot { schedule ->
                 // Wi-Fi / Bluetooth schedules that run all day have no clock boundary to show.
                 val isConnectionOnly = !schedule.wifiSsid.isNullOrBlank() ||

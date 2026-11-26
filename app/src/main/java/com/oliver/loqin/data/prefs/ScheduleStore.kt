@@ -106,10 +106,24 @@ object ScheduleStore {
         val priority: Int = 0,
         // Android Modes (Do Not Disturb, black and white…) switched on while this schedule has
         // turned protection on. See PhoneModeController.
-        val phoneModes: Set<PhoneMode> = emptySet()
+        val phoneModes: Set<PhoneMode> = emptySet(),
+        // A routine combines several conditions (see RoutineLogic): its time window, place,
+        // Wi-Fi and Bluetooth fields are each one condition, joined by All or Any. It holds its
+        // action while the conditions match and undoes it when they stop.
+        val routine: Boolean = false,
+        val matchAny: Boolean = false,
+        // Whether the days/hours window is one of the routine's conditions. Without it the
+        // window fields cover every minute of every day.
+        val routineTime: Boolean = false,
+        // The place condition is "away from" rather than "at".
+        val placeAway: Boolean = false
     ) {
         fun isLocationSchedule(): Boolean =
             locationLat != null && locationLng != null && locationTrigger != null
+
+        fun hasWifiCondition(): Boolean = !wifiSsid.isNullOrBlank()
+
+        fun hasBtCondition(): Boolean = !btDeviceName.isNullOrBlank() || !btDeviceAddress.isNullOrBlank()
     }
 
     /** Priority order: lower [Schedule.priority] first, stable by id. */
@@ -221,7 +235,11 @@ object ScheduleStore {
                 action = action,
                 // Legacy installs have no "priority" key: keep storage order as priority order.
                 priority = if (o.has("priority")) o.optInt("priority", i) else i,
-                phoneModes = PhoneMode.fromJson(o.optJSONArray("phoneModes"))
+                phoneModes = PhoneMode.fromJson(o.optJSONArray("phoneModes")),
+                routine = o.optBoolean("routine", false),
+                matchAny = o.optBoolean("matchAny", false),
+                routineTime = o.optBoolean("routineTime", false),
+                placeAway = o.optBoolean("placeAway", false)
             )
         }
 
@@ -290,6 +308,12 @@ object ScheduleStore {
             o.put("action", s.action.name)
             o.put("priority", s.priority)
             if (s.phoneModes.isNotEmpty()) o.put("phoneModes", PhoneMode.toJson(s.phoneModes))
+            if (s.routine) {
+                o.put("routine", true)
+                o.put("matchAny", s.matchAny)
+                o.put("routineTime", s.routineTime)
+                o.put("placeAway", s.placeAway)
+            }
             arr.put(o)
         }
 
