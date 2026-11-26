@@ -40,7 +40,7 @@
     <string name="nfc_rewrite_unknown_uid">unknown UID</string>
     <string name="nfc_rewrite_waiting_expected">Ready to rewrite tag %1$s</string>
     <string name="nfc_write_locked_while_enabled">NFC tag writing is locked while Loq In is active.</string>
-    <string name="nfc_write_locked_status">Disable Loq In to write or pair a new NFC tag, or allow NFC tag writing in Mixed mode.</string>
+    <string name="nfc_write_locked_status">Disable Loq In to write or pair a new NFC tag, or allow NFC tag writing in Settings.</string>
     <string name="nfc_write_locked_button">NFC tag writing locked</string>
     <string name="nfc_not_available">NFC is not available on this device</string>
     <string name="nfc_system_disabled_button">Enable system NFC</string>

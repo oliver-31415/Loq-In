@@ -25,13 +25,12 @@ import com.oliver.loqin.security.PartnerCodeStore
 import com.oliver.loqin.util.ManagedDevicePolicyHelper
 
 /**
- * Selects which control channel is allowed to change LoqIn automatically.
- * Modes:
- * - SCHEDULE: only schedules can auto-change state
- * - NFC: only NFC can auto-change state
- * - QR: only QR can auto-change state
- * - PARTNER: only a code from the user's partner's authenticator app can turn protection off
- * - MIXED: channel-specific toggles decide what is allowed
+ * Which channels may change Loq In: the Home button and tile, schedules, NFC, QR, barcodes and a
+ * partner's code. Each is its own switch and any mix can be on.
+ *
+ * Older versions also had single-channel modes (SCHEDULE, NFC, QR, BARCODE, PARTNER) beside
+ * MIXED. A stored single mode is migrated on first read to MIXED with only that channel on, which
+ * allows exactly what the single mode allowed, so [getMode] now always returns MIXED.
  */
 object AutomationModeStore {
     @Volatile
@@ -97,27 +96,82 @@ object AutomationModeStore {
     }
 
     fun getMode(context: Context): Mode {
-        val storedMode = Mode.fromRaw(prefs(context).getString(KEY_AUTOMATION_MODE, Mode.MIXED.raw))
-        return if (isModeSupported(context, storedMode)) {
-            storedMode
+        val stored = Mode.fromRaw(prefs(context).getString(KEY_AUTOMATION_MODE, Mode.MIXED.raw))
+        if (stored != Mode.MIXED) migrateToChannels(context, stored)
+        return Mode.MIXED
+    }
+
+    /** Applies [mode] as channel switches: a single mode turns on that channel and only that one. */
+    fun setMode(context: Context, mode: Mode) {
+        if (mode == Mode.MIXED) {
+            prefs(context).edit(commit = true) { putString(KEY_AUTOMATION_MODE, Mode.MIXED.raw) }
         } else {
-            Mode.MIXED
+            migrateToChannels(context, mode)
         }
     }
 
-    fun setMode(context: Context, mode: Mode) {
-        val supportedMode = if (isModeSupported(context, mode)) mode else Mode.MIXED
+    /**
+     * A single mode meant "only this channel can change protection": the same as Mixed with that
+     * channel on and every other one, the Home button included, off. A mode the device can't run
+     * (NFC without NFC) already behaved as Mixed with the stored switches, so those are kept.
+     */
+    private fun migrateToChannels(context: Context, single: Mode) {
+        val supported = isModeSupported(context, single)
         prefs(context).edit(commit = true) {
-            putString(KEY_AUTOMATION_MODE, supportedMode.raw)
-            // A single-channel mode means "only this channel can change protection".
-            // Manual full control belongs to Mixed mode, so normalize the stored pref off
-            // whenever a single mode is set. This also repairs devices that were already in
-            // a single mode before the manual-controls preference existed. Mixed mode is
-            // never touched, so a deliberate re-enable there is preserved.
-            if (supportedMode != Mode.MIXED) {
+            putString(KEY_AUTOMATION_MODE, Mode.MIXED.raw)
+            if (supported) {
                 putBoolean(KEY_MIXED_ALLOW_BUTTON, false)
+                putBoolean(KEY_MIXED_ALLOW_SCHEDULE, single == Mode.SCHEDULE)
+                putBoolean(KEY_MIXED_ALLOW_NFC, single == Mode.NFC)
+                putBoolean(KEY_MIXED_ALLOW_QR, single == Mode.QR)
+                putBoolean(KEY_MIXED_ALLOW_BARCODE, single == Mode.BARCODE)
+                putBoolean(KEY_MIXED_ALLOW_PARTNER, single == Mode.PARTNER)
             }
         }
+    }
+
+    /** The channels that are on, in the order the Controls list shows them. */
+    enum class Channel { BUTTON, SCHEDULE, NFC, QR, BARCODE, PARTNER }
+
+    fun enabledChannels(context: Context): List<Channel> = buildList {
+        if (isButtonAllowed(context)) add(Channel.BUTTON)
+        if (isScheduleAllowed(context)) add(Channel.SCHEDULE)
+        if (isNfcAllowed(context)) add(Channel.NFC)
+        if (isQrChannelAllowed(context)) add(Channel.QR)
+        if (isBarcodeChannelAllowed(context)) add(Channel.BARCODE)
+        if (isPartnerAllowed(context)) add(Channel.PARTNER)
+    }
+
+    /**
+     * Turns a channel switch on or off, unless that would leave nothing that can turn protection
+     * off (only Emergency unlock). Returns false, with nothing changed, when it refused.
+     */
+    fun setChannelAllowed(context: Context, channel: Channel, enabled: Boolean): Boolean {
+        val before = isChannelStored(context, channel)
+        storeChannel(context, channel, enabled)
+        if (!enabled && enabledChannels(context).isEmpty()) {
+            storeChannel(context, channel, before)
+            return false
+        }
+        return true
+    }
+
+    private fun isChannelStored(context: Context, channel: Channel): Boolean = when (channel) {
+        Channel.BUTTON -> isMixedAllowButton(context)
+        Channel.SCHEDULE -> isMixedAllowSchedule(context)
+        Channel.NFC -> isMixedAllowNfc(context)
+        Channel.QR -> isMixedAllowQr(context)
+        Channel.BARCODE -> isMixedAllowBarcode(context)
+        Channel.PARTNER -> isMixedAllowPartner(context)
+    }
+
+    private fun storeChannel(context: Context, channel: Channel, enabled: Boolean) = when (channel) {
+        Channel.BUTTON -> setMixedAllowButton(context, enabled)
+        Channel.SCHEDULE -> setMixedAllowSchedule(context, enabled)
+        Channel.NFC -> setMixedAllowNfc(context, enabled)
+        Channel.QR -> setMixedAllowQr(context, enabled)
+        Channel.BARCODE -> setMixedAllowBarcode(context, enabled)
+        Channel.PARTNER -> setMixedAllowPartner(context, enabled)
     }
 
     fun isMixedMode(context: Context): Boolean = getMode(context) == Mode.MIXED
@@ -330,15 +384,10 @@ object AutomationModeStore {
     /**
      * Manual dashboard button/Quick Settings tile full-control channel.
      *
-     * Manual full control belongs to Mixed mode. In a single-channel mode only that
-     * channel may change protection, so the manual button/tile must not be able to
-     * disable Loq In regardless of the stored manual-controls preference. Enforcing
-     * this here (rather than only when a mode is selected) also covers devices that
-     * were already in a single mode before the manual-controls preference existed.
      * The older key name is kept for migration compatibility.
      */
     fun isButtonAllowed(context: Context): Boolean {
-        if (getMode(context) != Mode.MIXED) return false
+        getMode(context) // migrates a stored single mode, which turns the button off
         return isMixedAllowButton(context)
     }
 

@@ -102,6 +102,7 @@ import com.oliver.loqin.platform.receiver.location.LocationTriggerMonitor
 import com.oliver.loqin.platform.receiver.schedule.ScheduleReceiver
 import com.oliver.loqin.theme.AccentColor
 import com.oliver.loqin.theme.CustomAccentApplier
+import com.oliver.loqin.ui.ControlChannelsText
 import com.oliver.loqin.ui.EdgeToEdgeUtils
 import com.oliver.loqin.ui.widgets.EmptyStateView
 import com.oliver.loqin.ui.LoqInDropdownAdapter
@@ -343,16 +344,6 @@ class SchedulesActivity : AppCompatActivity() {
         return !isScheduleAutomationAllowed()
     }
 
-    private fun currentAutomationModeLabel(): String {
-        return when (AutomationModeStore.getMode(this)) {
-            AutomationModeStore.Mode.SCHEDULE -> getString(R.string.pref_mode_schedule_title)
-            AutomationModeStore.Mode.NFC -> getString(R.string.pref_mode_nfc_title)
-            AutomationModeStore.Mode.QR -> getString(R.string.pref_mode_qr_title)
-            AutomationModeStore.Mode.BARCODE -> getString(R.string.pref_mode_barcode_title)
-            AutomationModeStore.Mode.PARTNER -> getString(R.string.pref_mode_partner_title)
-            AutomationModeStore.Mode.MIXED -> getString(R.string.pref_mode_mixed_title)
-        }
-    }
 
     private fun openProtectionControls() {
         startActivity(
@@ -1205,18 +1196,13 @@ class SchedulesActivity : AppCompatActivity() {
         val enabledSchedules = schedules.filter { it.enabled }
 
         if (!isScheduleAutomationAllowed()) {
-            val modeLabel = currentAutomationModeLabel()
             cardScheduleHealth.isVisible = true
             btnStatusInfo.isVisible = false
             tvStatusTitle.text = getString(R.string.schedules_disabled_title)
             tvStatusBody.isVisible = true
             tvStatusBody.text = getString(R.string.schedules_disabled_body)
             tvStatusFooter.isVisible = true
-            tvStatusFooter.text = if (AutomationModeStore.getMode(this) == AutomationModeStore.Mode.MIXED) {
-                getString(R.string.schedules_disabled_footer_mixed_off, modeLabel)
-            } else {
-                getString(R.string.schedules_disabled_footer_mode, modeLabel)
-            }
+            tvStatusFooter.text = getString(R.string.schedules_disabled_footer_mode, ControlChannelsText.all(this))
             btnStatusAction.isVisible = true
             btnStatusAction.setText(R.string.schedules_disabled_action_open_controls)
             btnStatusAction.setOnClickListener { openProtectionControls() }
@@ -3105,10 +3091,10 @@ class SchedulesActivity : AppCompatActivity() {
             else -> selectedAction()
         }
 
-        fun unlockMethodPhrase(): String = when (AutomationModeStore.getMode(this)) {
-            AutomationModeStore.Mode.NFC -> getString(R.string.phone_modes_unlock_nfc)
-            AutomationModeStore.Mode.QR -> getString(R.string.phone_modes_unlock_qr)
-            AutomationModeStore.Mode.BARCODE -> getString(R.string.phone_modes_unlock_barcode)
+        fun unlockMethodPhrase(): String = when (AutomationModeStore.enabledChannels(this).singleOrNull()) {
+            AutomationModeStore.Channel.NFC -> getString(R.string.phone_modes_unlock_nfc)
+            AutomationModeStore.Channel.QR -> getString(R.string.phone_modes_unlock_qr)
+            AutomationModeStore.Channel.BARCODE -> getString(R.string.phone_modes_unlock_barcode)
             else -> getString(R.string.phone_modes_unlock_generic)
         }
 

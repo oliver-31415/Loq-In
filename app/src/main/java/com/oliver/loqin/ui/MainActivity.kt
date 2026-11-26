@@ -2257,10 +2257,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         tvHeroChips.text = chips.joinToString("  ·  ")
-        tvHeroStrategy.text = blockingModeLabel(AutomationModeStore.getMode(this))
-        findViewById<ImageView>(R.id.ivHeroStrategyIcon)?.setImageResource(
-            blockingModeIcon(AutomationModeStore.getMode(this))
-        )
+        updateHeroStrategy()
     }
 
     /**
@@ -2455,34 +2452,15 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Hero strategy icon mirrors the active control channel (shield = mixed/manual). */
-    private fun blockingModeIcon(mode: AutomationModeStore.Mode): Int = when (mode) {
-        AutomationModeStore.Mode.MIXED -> R.drawable.security_24
-        AutomationModeStore.Mode.NFC -> R.drawable.nfc_24
-        AutomationModeStore.Mode.QR -> R.drawable.qr_code_24
-        AutomationModeStore.Mode.BARCODE -> R.drawable.barcode_24
-        AutomationModeStore.Mode.PARTNER -> R.drawable.partner_24
-        AutomationModeStore.Mode.SCHEDULE -> R.drawable.schedule_24
-    }
-
-    private fun blockingModeLabel(mode: AutomationModeStore.Mode): String = getString(        when (mode) {
-            AutomationModeStore.Mode.MIXED -> R.string.blocking_mode_mixed
-            AutomationModeStore.Mode.NFC -> R.string.blocking_mode_nfc
-            AutomationModeStore.Mode.QR -> R.string.blocking_mode_qr
-            AutomationModeStore.Mode.BARCODE -> R.string.blocking_mode_barcode
-            AutomationModeStore.Mode.PARTNER -> R.string.blocking_mode_partner
-            AutomationModeStore.Mode.SCHEDULE -> R.string.blocking_mode_schedule
-        }
-    )
-
-    /** Foqos strategy-picker equivalent: choose how Loq In may be changed. */
+    /** Controls: which channels may turn Loq In on and off. */
     private fun openBlockingModeSheet() {
-        BlockingModeSheet.show(this) { mode -> updateHeroStrategy(mode) }
+        BlockingModeSheet.show(this) { updateHeroStrategy() }
     }
 
-    private fun updateHeroStrategy(mode: AutomationModeStore.Mode) {
-        tvHeroStrategy.text = blockingModeLabel(mode)
-        findViewById<ImageView>(R.id.ivHeroStrategyIcon)?.setImageResource(blockingModeIcon(mode))
+    /** Hero badge: the controls that are on, with the lone control's icon (shield for several). */
+    private fun updateHeroStrategy() {
+        tvHeroStrategy.text = ControlChannelsText.summary(this)
+        findViewById<ImageView>(R.id.ivHeroStrategyIcon)?.setImageResource(ControlChannelsText.icon(this))
     }
 
     private fun onHeatmapDaySelected(index: Int) {
@@ -3442,58 +3420,8 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    @StringRes
-    private fun controlModeLabelRes(mode: AutomationModeStore.Mode): Int {
-        return when (mode) {
-            AutomationModeStore.Mode.SCHEDULE -> R.string.dashboard_control_mode_schedule
-            AutomationModeStore.Mode.NFC -> R.string.dashboard_control_mode_nfc
-            AutomationModeStore.Mode.QR -> R.string.dashboard_control_mode_qr
-            AutomationModeStore.Mode.BARCODE -> R.string.dashboard_control_mode_barcode
-            AutomationModeStore.Mode.PARTNER -> R.string.dashboard_control_mode_partner
-            AutomationModeStore.Mode.MIXED -> R.string.dashboard_control_mode_mixed
-        }
-    }
-
-    private fun mixedEnabledChannelsLabel(): String {
-        val methods = mutableListOf<String>()
-
-        if (AutomationModeStore.isNfcAllowed(this)) {
-            methods += getString(R.string.dashboard_control_method_nfc)
-        }
-        if (AutomationModeStore.isScheduleAllowed(this)) {
-            methods += getString(R.string.dashboard_control_method_schedule)
-        }
-        if (AutomationModeStore.isQrAllowed(this)) {
-            methods += getString(R.string.dashboard_control_method_qr)
-        }
-        if (AutomationModeStore.isBarcodeAllowed(this)) {
-            methods += getString(R.string.dashboard_control_method_barcode)
-        }
-        if (AutomationModeStore.isButtonAllowed(this)) {
-            methods += getString(R.string.dashboard_control_method_manual)
-        }
-
-        if (methods.isEmpty()) {
-            return getString(R.string.dashboard_control_method_configured)
-        }
-
-        return methods.joinToString(separator = ", ")
-    }
-
     private fun updateControlModeHint(enabled: Boolean) {
-        val mode = AutomationModeStore.getMode(this)
-        tvControlModeHint.text = if (mode == AutomationModeStore.Mode.MIXED) {
-            getString(
-                R.string.dashboard_control_mode_hint_mixed_fmt,
-                getString(controlModeLabelRes(mode)),
-                mixedEnabledChannelsLabel()
-            )
-        } else {
-            getString(
-                R.string.dashboard_control_mode_hint_fmt,
-                getString(controlModeLabelRes(mode))
-            )
-        }
+        tvControlModeHint.text = getString(R.string.dashboard_control_mode_hint_fmt, ControlChannelsText.all(this))
     }
 
     /**
@@ -3524,7 +3452,9 @@ class MainActivity : AppCompatActivity() {
             formatActiveDuration(SwitchModeStore.getActiveDurationMillis(this)),
             ActiveDurationStore.todayMs(this) / 60_000L,
             ProfileStore.getCurrent(this),
-            EnableUndoWindow.remainingMs(this) / 1000L,
+            // Rounded up like the button label: flooring hid the last second's change to 0,
+            // so the tick never repainted and the button stuck on "Undo (1s)".
+            EnableUndoWindow.remainingSeconds(this),
             BlockingRuntime.isAccessibilityActive(this),
         ).joinToString("|")
         if (signature == lastTickSignature) return
@@ -3570,7 +3500,7 @@ class MainActivity : AppCompatActivity() {
 
         // Icon + button
         ivStatusIcon.setImageResource(if (enabled) R.drawable.lock_24 else R.drawable.lock_open_24)
-        val undoSeconds = if (enabled) ((EnableUndoWindow.remainingMs(this) + 999) / 1000).toInt() else 0
+        val undoSeconds = if (enabled) EnableUndoWindow.remainingSeconds(this) else 0
         btnToggle.text = when {
             undoSeconds > 0 -> getString(R.string.home_enable_undo_fmt, undoSeconds)
             enabled -> getString(R.string.dashboard_toggle_disable)
@@ -3754,10 +3684,7 @@ class MainActivity : AppCompatActivity() {
                 tvTempTileSubtitle.text = if (AutomationModeStore.isButtonAllowed(this)) {
                     getString(R.string.tile_temp_subtitle_choose)
                 } else {
-                    getString(
-                        R.string.tile_temp_subtitle_mode_locked,
-                        blockingModeLabel(AutomationModeStore.getMode(this)),
-                    )
+                    getString(R.string.tile_temp_subtitle_button_off)
                 }
             }
             else -> {

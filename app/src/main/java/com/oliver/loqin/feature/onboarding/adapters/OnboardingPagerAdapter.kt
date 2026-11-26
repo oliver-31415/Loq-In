@@ -45,6 +45,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.widget.TextViewCompat
 import androidx.recyclerview.widget.RecyclerView
 import com.oliver.loqin.R
+import com.oliver.loqin.ui.ControlChannelsText
 import com.oliver.loqin.blocking.LoqInAccessibilityService
 import com.oliver.loqin.data.onboarding.OnboardingPage
 import com.oliver.loqin.data.prefs.AutomationModeStore
@@ -1274,16 +1275,7 @@ class OnboardingPagerAdapter(
             )
         }
 
-        private fun selectedControlModeLabel(ctx: Context): String {
-            return when (AutomationModeStore.getMode(ctx)) {
-                AutomationModeStore.Mode.SCHEDULE -> ctx.getString(R.string.pref_mode_schedule_title)
-                AutomationModeStore.Mode.NFC -> ctx.getString(R.string.pref_mode_nfc_title)
-                AutomationModeStore.Mode.QR -> ctx.getString(R.string.pref_mode_qr_title)
-                AutomationModeStore.Mode.BARCODE -> ctx.getString(R.string.pref_mode_barcode_title)
-                AutomationModeStore.Mode.PARTNER -> ctx.getString(R.string.pref_mode_partner_title)
-                AutomationModeStore.Mode.MIXED -> ctx.getString(R.string.pref_mode_mixed_title)
-            }
-        }
+        private fun selectedControlModeLabel(ctx: Context): String = ControlChannelsText.summary(ctx)
 
         private fun iconForDetailRow(page: OnboardingPage, index: Int): Int {
             return when (page.iconRes) {

@@ -67,6 +67,7 @@ import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.feature.onboarding.adapters.OnboardingPagerAdapter
 import com.oliver.loqin.feature.settings.BackupFlowActions
 import com.oliver.loqin.feature.settings.ControlModesActivity
+import com.oliver.loqin.ui.ControlChannelsText
 import com.oliver.loqin.feature.picker.AppPickerActivity
 import com.oliver.loqin.feature.settings.AccessibilityDisclosure
 import com.oliver.loqin.feature.settings.PermissionsActivity
@@ -843,16 +844,7 @@ class OnboardingActivity : ComponentActivity() {
         return labels.joinToString(" / ")
     }
 
-    private fun selectedControlModeLabel(ctx: Context): String {
-        return when (AutomationModeStore.getMode(ctx)) {
-            AutomationModeStore.Mode.SCHEDULE -> getString(R.string.pref_mode_schedule_title)
-            AutomationModeStore.Mode.NFC -> getString(R.string.pref_mode_nfc_title)
-            AutomationModeStore.Mode.QR -> getString(R.string.pref_mode_qr_title)
-            AutomationModeStore.Mode.BARCODE -> getString(R.string.pref_mode_barcode_title)
-            AutomationModeStore.Mode.PARTNER -> getString(R.string.pref_mode_partner_title)
-            AutomationModeStore.Mode.MIXED -> getString(R.string.pref_mode_mixed_title)
-        }
-    }
+    private fun selectedControlModeLabel(ctx: Context): String = ControlChannelsText.all(ctx)
 
     private fun isScanPermissionRelevant(ctx: Context): Boolean {
         return AutomationModeStore.isQrChannelAllowed(ctx) || AutomationModeStore.isBarcodeChannelAllowed(ctx)

@@ -35,6 +35,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import com.oliver.loqin.R
 import com.oliver.loqin.data.prefs.AutomationModeStore
+import com.oliver.loqin.ui.ControlChannelsText
 import com.oliver.loqin.data.prefs.ProfileStore
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.feature.entry.QuickActionIconFactory
@@ -111,15 +112,7 @@ class ActiveTimerWidgetProvider : AppWidgetProvider() {
 
             if (enabled) {
                 val accent = AccentColor.getAccentColorInt(context)
-                val mode = AutomationModeStore.getMode(context)
-                val iconRes = when (mode) {
-                    AutomationModeStore.Mode.MIXED -> R.drawable.security_24
-                    AutomationModeStore.Mode.NFC -> R.drawable.nfc_24
-                    AutomationModeStore.Mode.QR -> R.drawable.qr_code_24
-                    AutomationModeStore.Mode.BARCODE -> R.drawable.barcode_24
-                    AutomationModeStore.Mode.PARTNER -> R.drawable.partner_24
-                    AutomationModeStore.Mode.SCHEDULE -> R.drawable.schedule_24
-                }
+                val iconRes = ControlChannelsText.icon(context)
 
                 // Organic Foqos-style blob artwork at the actual widget size, using the
                 // launcher's corner radius so active and idle states match.
@@ -134,7 +127,7 @@ class ActiveTimerWidgetProvider : AppWidgetProvider() {
                 // Populate header & badge
                 views.setTextViewText(R.id.widgetTitle, profile)
                 views.setTextColor(R.id.widgetTitle, Color.WHITE)
-                views.setTextViewText(R.id.widgetStatusBadge, modeLabel(context, mode))
+                views.setTextViewText(R.id.widgetStatusBadge, ControlChannelsText.summary(context))
                 views.setTextColor(R.id.widgetStatusBadge, Color.WHITE)
                 views.setInt(R.id.widgetStatusBadge, "setBackgroundResource", R.drawable.widget_status_pill_bg)
 
@@ -216,17 +209,5 @@ class ActiveTimerWidgetProvider : AppWidgetProvider() {
             }
             return 28f * density
         }
-
-        private fun modeLabel(context: Context, mode: AutomationModeStore.Mode): String =
-            context.getString(
-                when (mode) {
-                    AutomationModeStore.Mode.MIXED -> R.string.blocking_mode_mixed
-                    AutomationModeStore.Mode.NFC -> R.string.blocking_mode_nfc
-                    AutomationModeStore.Mode.QR -> R.string.blocking_mode_qr
-                    AutomationModeStore.Mode.BARCODE -> R.string.blocking_mode_barcode
-                    AutomationModeStore.Mode.PARTNER -> R.string.blocking_mode_partner
-                    AutomationModeStore.Mode.SCHEDULE -> R.string.blocking_mode_schedule
-                }
-            )
     }
 }

@@ -117,8 +117,8 @@
     <string name="faq_a_schedules_bluetooth">Yes. You can trigger actions when a specific Bluetooth device connects or disconnects, depending on the schedule options. On Android 12 and newer, grant the Nearby devices permission first.\n\nTip: you can pre-enable the permission in Loq In → Permissions before creating the schedule.</string>
     <string name="faq_q_schedules_location">How do location schedules work?</string>
     <string name="faq_a_schedules_location">Location schedules use geofences: you choose a place, a radius, and whether the action should run on enter, on exit, or both.\n\nTo work reliably, Loq In needs precise location. If the trigger should also work while the app is not open, background location (“Allow all the time”) is needed on Android 10 and newer. Android can still delay geofence events a little to save battery, so triggers are usually not truly instant.\n\nTip: you can pre-enable the needed location permission in Loq In → Permissions before creating the schedule.</string>
-    <string name="faq_q_control_mode">What are protection controls/control mode?</string>
-    <string name="faq_a_control_mode">Protection controls define which paths are allowed to change Loq In.\n\nSchedules, NFC, QR, barcode and manual actions are separate control channels. A stricter setup simply enables fewer channels, so protection has fewer places where it can be changed impulsively.\n\nIt is not only about unlocking. It defines which control channels are trusted in general.</string>
+    <string name="faq_q_control_mode">What are Controls?</string>
+    <string name="faq_a_control_mode">Controls decide which paths can change Loq In.\n\nThe Home button, schedules, NFC, QR, barcodes and a partner’s code are separate controls, and you can turn on as many as you like. A stricter setup simply turns on fewer, so protection has fewer places where it can be changed impulsively.\n\nIt is not only about unlocking. It decides which controls are trusted in general.</string>
 
     <!-- ====================================================== -->
     <!-- Usage limits and statistics -->

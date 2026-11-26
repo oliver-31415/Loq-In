@@ -11,7 +11,7 @@
     <string name="settings_search_terms_permissions">battery, background, Accessibility, autostart</string>
     <string name="settings_search_terms_account">backup, restore, sync, account, delete account, account deletion</string>
     <string name="settings_search_terms_developer">uninstall protection, Device Admin, ADB</string>
-    <string name="settings_search_terms_blocking">control mode, temporary timer, rules</string>
+    <string name="settings_search_terms_blocking">controls, temporary timer, rules</string>
 
     <!-- ====================================================== -->
     <!-- Settings sections -->

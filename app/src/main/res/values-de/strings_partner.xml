@@ -6,7 +6,7 @@
     <string name="toggle_detail_mode_partner">Dein Partner hat die Codes in einer Authenticator-App auf dem Smartphone. Frag nach dem aktuellen Code, um Loq In auszuschalten. Funktioniert offline.</string>
     <string name="pref_mixed_allow_partner_title">Partner-Code</string>
     <string name="pref_mixed_allow_partner_summary">Ermöglicht das Ausschalten von Loq In mit einem Code von deinem Partner.</string>
-    <string name="toggle_detail_mixed_allow_partner">Wenn aktiviert, kann ein Code aus der Authenticator-App deines Partners Loq In im Mixed-Modus ausschalten.</string>
+    <string name="toggle_detail_mixed_allow_partner">Wenn aktiviert, kann ein Code aus der Authenticator-App deines Partners Loq In ausschalten.</string>
     <string name="blocking_mode_partner">Partner-Modus</string>
     <string name="blocking_mode_partner_desc">Nur der Code deines Partners kann Loq In ausschalten</string>
     <string name="dashboard_control_mode_partner">Partner</string>
@@ -42,7 +42,7 @@
     <string name="partner_remove">Partner entfernen</string>
     <string name="partner_remove_summary">Die Codes funktionieren nicht mehr.</string>
     <string name="partner_remove_title">Partner entfernen?</string>
-    <string name="partner_remove_message">Die Codes können Loq In dann nicht mehr ausschalten. Wenn der Partner-Modus aktiviert ist, funktioniert der „Deaktivieren“-Button wieder, bis du einen neuen Partner einrichtest.</string>
+    <string name="partner_remove_message">Die Codes können Loq In dann nicht mehr ausschalten. Wenn der Partner-Code deine einzige Steuerung war, funktioniert der Deaktivieren-Button wieder, bis du einen neuen Partner einrichtest.</string>
     <string name="partner_locked_hint">Solange Loq In aktiv ist, wird zum Ändern des Partners einer seiner Codes benötigt.</string>
 
     <!-- Turning off -->

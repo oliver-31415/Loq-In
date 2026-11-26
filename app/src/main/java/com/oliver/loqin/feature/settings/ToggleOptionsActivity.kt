@@ -754,6 +754,9 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         bindModeSwitch(switchModeMixed, AutomationModeStore.Mode.MIXED)
 
         applyControlModeSelection(AutomationModeStore.getMode(ctx), userInitiated = false)
+        // No modes to pick any more: every control is its own switch in the list below.
+        listOf(R.id.tvControlModeSection, R.id.tvControlModeSectionSummary, R.id.cardControlMode)
+            .forEach { findViewById<View>(it)?.visibility = View.GONE }
         refreshNfcLockedHint()
 
         // Row click toggles switch
@@ -974,7 +977,22 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             AutomationModeStore.setButtonEnableAllowed(ctx, isChecked)
         }
 
-        // Mixed mode channel toggles
+        // Refuses turning off the last control, so something other than Emergency unlock can
+        // always turn protection off.
+        fun setChannelOrRevert(
+            buttonView: android.widget.CompoundButton,
+            channel: AutomationModeStore.Channel,
+            checked: Boolean,
+        ): Boolean {
+            if (AutomationModeStore.setChannelAllowed(ctx, channel, checked)) return true
+            ignoreMixedChannelListener = true
+            buttonView.isChecked = !checked
+            ignoreMixedChannelListener = false
+            findViewById<View>(android.R.id.content).showWarnPill(getString(R.string.controls_keep_one))
+            return false
+        }
+
+        // Control channel toggles
         switchMixedAllowSchedule.setOnCheckedChangeListener { buttonView, isChecked ->
             if (ignoreMixedChannelListener) return@setOnCheckedChangeListener
             if (!canEditMixedChannels()) {
@@ -983,7 +1001,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
                 ignoreMixedChannelListener = false
                 return@setOnCheckedChangeListener
             }
-            AutomationModeStore.setMixedAllowSchedule(ctx, isChecked)
+            if (!setChannelOrRevert(buttonView, AutomationModeStore.Channel.SCHEDULE, isChecked)) return@setOnCheckedChangeListener
             refreshMixedChannelInteractivity()
         }
 
@@ -995,7 +1013,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
                 ignoreMixedChannelListener = false
                 return@setOnCheckedChangeListener
             }
-            AutomationModeStore.setMixedAllowNfc(ctx, isChecked)
+            if (!setChannelOrRevert(buttonView, AutomationModeStore.Channel.NFC, isChecked)) return@setOnCheckedChangeListener
             refreshNfcLockedHint()
             refreshMixedChannelInteractivity()
         }
@@ -1008,7 +1026,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
                 ignoreMixedChannelListener = false
                 return@setOnCheckedChangeListener
             }
-            AutomationModeStore.setMixedAllowQr(ctx, isChecked)
+            if (!setChannelOrRevert(buttonView, AutomationModeStore.Channel.QR, isChecked)) return@setOnCheckedChangeListener
             invalidateOptionsMenu()
         }
 
@@ -1020,7 +1038,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
                 ignoreMixedChannelListener = false
                 return@setOnCheckedChangeListener
             }
-            AutomationModeStore.setMixedAllowBarcode(ctx, isChecked)
+            if (!setChannelOrRevert(buttonView, AutomationModeStore.Channel.BARCODE, isChecked)) return@setOnCheckedChangeListener
             invalidateOptionsMenu()
         }
 
@@ -1032,7 +1050,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
                 ignoreMixedChannelListener = false
                 return@setOnCheckedChangeListener
             }
-            AutomationModeStore.setMixedAllowPartner(ctx, isChecked)
+            if (!setChannelOrRevert(buttonView, AutomationModeStore.Channel.PARTNER, isChecked)) return@setOnCheckedChangeListener
             if (isChecked && !PartnerCodeStore.isSetUp(ctx)) {
                 startActivity(PartnerSetupActivity.intent(ctx))
             }
@@ -1046,7 +1064,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
                 ignoreMixedChannelListener = false
                 return@setOnCheckedChangeListener
             }
-            AutomationModeStore.setMixedAllowButton(ctx, isChecked)
+            if (!setChannelOrRevert(buttonView, AutomationModeStore.Channel.BUTTON, isChecked)) return@setOnCheckedChangeListener
             refreshMixedChannelInteractivity()
         }
 
@@ -1799,9 +1817,6 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         val showIds = when (normalized) {
             SECTION_BLOCKING -> buildSet {
                 add(R.id.cardNfcLockedHint)
-                add(R.id.tvControlModeSection)
-                add(R.id.tvControlModeSectionSummary)
-                add(R.id.cardControlMode)
                 add(R.id.tvMixedChannelsSection)
                 add(R.id.tvMixedChannelsSectionSummary)
                 add(R.id.cardMixedChannels)
@@ -1850,7 +1865,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
         }
 
         val topHeaderId = when (normalized) {
-            SECTION_BLOCKING -> R.id.tvControlModeSection
+            SECTION_BLOCKING -> R.id.tvMixedChannelsSection
             SECTION_FEATURES -> R.id.tvAdditionalFeaturesSection
             SECTION_SAFETY -> R.id.tvSafetyControlsSection
             SECTION_DISPLAY -> R.id.tvDisplayTilesSection
@@ -1877,7 +1892,7 @@ open class ToggleOptionsActivity : AppCompatActivity() {
             SECTION_FEATURES -> R.id.tvAdditionalFeaturesSection
             SECTION_SAFETY -> R.id.tvSafetyControlsSection
             SECTION_DISPLAY -> R.id.tvDisplayTilesSection
-            SECTION_BLOCKING -> R.id.tvControlModeSection
+            SECTION_BLOCKING -> R.id.tvMixedChannelsSection
             SECTION_OTHER -> R.id.tvMixedChannelsSection
             else -> null
         } ?: return

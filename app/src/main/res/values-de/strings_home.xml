@@ -36,15 +36,14 @@
     <!-- ====================================================== -->
     <!-- Control mode labels -->
     <!-- ====================================================== -->
-    <string name="dashboard_control_mode_hint_placeholder">Steuerungsmodus: —</string>
-    <string name="dashboard_control_mode_hint_fmt">Steuerungsmodus: %1$s</string>
+    <string name="dashboard_control_mode_hint_placeholder">Steuerung: —</string>
+    <string name="dashboard_control_mode_hint_fmt">Steuerung: %1$s</string>
     <string name="dashboard_control_method_schedule">Zeitpläne</string>
     <string name="dashboard_control_method_nfc">NFC</string>
     <string name="dashboard_control_method_qr">QR</string>
     <string name="dashboard_control_method_barcode">Barcode</string>
     <string name="dashboard_control_method_manual">manuelle Steuerung</string>
     <string name="dashboard_control_method_configured">eingestellte Methode</string>
-    <string name="dashboard_control_mode_hint_mixed_fmt">Steuerungsmodus: %1$s\nKanäle: %2$s</string>
     <string name="dashboard_control_mode_schedule">Zeitpläne</string>
     <string name="dashboard_control_mode_nfc">NFC</string>
     <string name="dashboard_control_mode_qr">QR</string>
@@ -110,7 +109,6 @@
     <string name="tile_temp_subtitle_choose">Dauer wählen</string>
     <string name="tile_temp_subtitle_time">%1$s übrig</string>
     <string name="tile_temp_subtitle_locked">Nicht verfügbar, solange NFC-Entsperrung aktiv ist</string>
-    <string name="tile_temp_subtitle_mode_locked">Gesperrt (%1$s)</string>
     <string name="home_scan_to_disable">Scanne deinen Code, um Loq In auszuschalten.</string>
     <string name="home_warning_not_protecting">Schützt nicht</string>
     <string name="home_warning_fix">Beheben</string>
@@ -261,7 +259,7 @@
     <string name="hero_chip_emergency">Notfall</string>
     
     <!-- Blocking mode picker (hero strategy row) -->
-    <string name="blocking_mode_title">Blocking-Methode</string>
+    <string name="blocking_mode_title">Steuerung</string>
     <string name="blocking_mode_mixed">Gemischt</string>
     <string name="blocking_mode_mixed_desc">Manueller Button plus erlaubte Kanäle</string>
     <string name="blocking_mode_nfc">NFC-Modus</string>
@@ -292,4 +290,11 @@
     <string name="session_missed_notifications_dont_show_again">Nicht mehr anzeigen</string>
     <string name="session_missed_notifications_disabled_hint">Du kannst dies jederzeit in den Einstellungen wieder aktivieren</string>
 
+    <!-- Controls -->
+    <string name="control_short_button">Button</string>
+    <string name="control_short_partner">Partner</string>
+    <string name="controls_none">Keine Steuerung</string>
+    <string name="controls_more_fmt">%1$s +%2$d</string>
+    <string name="controls_keep_one">Behalte mindestens eine Möglichkeit, Loq In auszuschalten.</string>
+    <string name="tile_temp_subtitle_button_off">Home-Button ist in der Steuerung deaktiviert</string>
 </resources>

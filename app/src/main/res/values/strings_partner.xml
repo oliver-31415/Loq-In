@@ -6,7 +6,7 @@
     <string name="toggle_detail_mode_partner">Your partner keeps the codes in an authenticator app on their phone. Ask them for the current code to turn Loq In off. Works offline.</string>
     <string name="pref_mixed_allow_partner_title">Partner code</string>
     <string name="pref_mixed_allow_partner_summary">Lets a code from your partner turn Loq In off.</string>
-    <string name="toggle_detail_mixed_allow_partner">When enabled, a code from your partner’s authenticator app can turn Loq In off in Mixed mode.</string>
+    <string name="toggle_detail_mixed_allow_partner">When on, a code from your partner’s authenticator app can turn Loq In off.</string>
     <string name="blocking_mode_partner">Partner mode</string>
     <string name="blocking_mode_partner_desc">Only your partner’s code can turn Loq In off</string>
     <string name="dashboard_control_mode_partner">Partner</string>
@@ -42,7 +42,7 @@
     <string name="partner_remove">Remove partner</string>
     <string name="partner_remove_summary">Their codes stop working.</string>
     <string name="partner_remove_title">Remove your partner?</string>
-    <string name="partner_remove_message">Their codes will stop turning Loq In off. If Partner mode is on, the Disable button works again until you set up a new partner.</string>
+    <string name="partner_remove_message">Their codes will stop turning Loq In off. If the partner code was your only control, the Disable button works again until you set up a new partner.</string>
     <string name="partner_locked_hint">While Loq In is on, changing your partner needs one of their codes.</string>
 
     <!-- Turning off -->

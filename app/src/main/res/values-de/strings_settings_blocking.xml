@@ -6,13 +6,13 @@
     <!-- ====================================================== -->
     <string name="toggle_options_title">Steuerung</string>
     <string name="toggle_options_blocking_title">Steuerung</string>
-    <string name="toggle_options_blocking_summary">Kontrollmodi, Funktionszugriff und Sicherheitsoptionen.</string>
+    <string name="toggle_options_blocking_summary">Steuerung, Funktionszugriff und Sicherheitsoptionen.</string>
     <string name="toggle_options_features_title">Funktionszugriff</string>
     <string name="toggle_options_safety_title">Sicherheit</string>
     <string name="toggle_options_display_title">Widgets &amp; Shortcuts</string>
-    <string name="toggle_group_manage_blocking_modes">Kontrollmodi</string>
+    <string name="toggle_group_manage_blocking_modes">Steuerung</string>
     <string name="settings_blocking_modes_summary">Wähle, wie Loq In aktiviert oder deaktiviert wird.</string>
-    <string name="control_modes_profile_subtitle">Steuermodi für: %1$s</string>
+    <string name="control_modes_profile_subtitle">Steuerung für: %1$s</string>
     <string name="toggle_group_manage_other_blocking_features">Funktionszugriff</string>
     <string name="settings_blocking_features_summary">Zugriffsregeln, Benachrichtigungen und Rückblick</string>
 
@@ -21,8 +21,8 @@
     <!-- ====================================================== -->
     <string name="toggle_section_control_mode">Kontrollmodi</string>
     <string name="toggle_section_control_mode_summary">Wähle, wie Loq In aktiviert und deaktiviert wird.</string>
-    <string name="toggle_section_mixed_channels">Mixed-Mode-Kanäle</string>
-    <string name="toggle_section_mixed_channels_summary">Nur in Mixed Mode relevant. Wähle, welche Kanäle Loq In steuern dürfen, wenn Mixed Mode ausgewählt ist.</string>
+    <string name="toggle_section_mixed_channels">Steuerung</string>
+    <string name="toggle_section_mixed_channels_summary">Aktiviere so viele, wie du möchtest. Jede aktive Steuerung kann Loq In ändern.</string>
     <string name="toggle_section_additional_features">Funktionszugriff während Schutz</string>
     <string name="toggle_section_additional_features_summary">Bearbeitung im Modus Ausgewählte erlauben und Hilfsfunktionen bei aktivem Loq In. Das Aussehen der Startseite findest du unter Darstellung.</string>
     <string name="toggle_section_protection">Sicherheit &amp; Einschränkungen</string>
@@ -30,7 +30,7 @@
     <string name="toggle_section_ui">Home-Aussehen</string>
     <string name="toggle_section_ui_summary">Wähle, welche Home-Karten, Aktionsshortcuts, System-Kacheln und Widgets sichtbar oder verfügbar sind.</string>
     <string name="toggle_guided_card_title">Einfach starten</string>
-    <string name="toggle_guided_card_body">Die meisten brauchen nur einen Steuerungsmodus, optionale NFC-/QR-Hürden und die Notfall-Entsperrung. Alles andere ist eher Feintuning für Fortgeschrittene.</string>
+    <string name="toggle_guided_card_body">Die meisten brauchen nur eine oder zwei Steuerungen, optionale NFC-/QR-Hürden und die Notfall-Entsperrung. Alles andere ist Feintuning für Fortgeschrittene.</string>
     <string name="toggle_guided_card_action">FAQ &amp; Tipps öffnen</string>
     <string name="toggle_section_manual_controls">Manuelle Steuerung</string>
     <string name="toggle_section_manual_controls_summary">Wähle, wie Home-Button und Schnelleinstellungen-Kachel Loq In außerhalb von Mixed Mode steuern dürfen.</string>
@@ -56,39 +56,39 @@
     <string name="mode_already_active_fmt">%1$s ist bereits aktiv.</string>
     <string name="mode_one_must_stay_active">Ein Modus muss aktiv bleiben.</string>
     <string name="mode_switch_info_toast">Modi sind gegenseitig exklusiv. Umschalten…</string>
-    <string name="mode_switch_requires_loqin_disabled">Deaktiviere Loq In, um den Steuerungsmodus zu ändern.</string>
+    <string name="mode_switch_requires_loqin_disabled">Deaktiviere Loq In zuerst, um die Steuerung zu ändern.</string>
     <string name="mode_not_supported_on_device">Auf diesem Gerät nicht verfügbar</string>
-    <string name="mode_blocked_nfc_action">NFC-Aktionen sind durch den aktuellen Steuerungsmodus deaktiviert.</string>
-    <string name="mode_blocked_qr_action">QR-Aktionen sind durch den aktuellen Steuerungsmodus deaktiviert.</string>
-    <string name="mode_blocked_barcode_action">Barcode-Aktionen sind durch den aktuellen Steuerungsmodus deaktiviert.</string>
+    <string name="mode_blocked_nfc_action">NFC ist in der Steuerung deaktiviert.</string>
+    <string name="mode_blocked_qr_action">QR-Codes sind in der Steuerung deaktiviert.</string>
+    <string name="mode_blocked_barcode_action">Barcodes sind in der Steuerung deaktiviert.</string>
     <string name="control_mode_blocked_guidance_title">Steuerungsmethode blockiert diese Aktion</string>
-    <string name="control_mode_blocked_guidance_message">%1$s\n\nÖffne die Steuerungsmodi, um zu sehen, welche Aktionen erlaubt sind. Wenn Loq In aktiv ist, deaktiviere es zuerst mit einer der Methoden, die dein aktueller Modus bereits erlaubt, bevor du die Schutzsteuerung änderst.</string>
+    <string name="control_mode_blocked_guidance_message">%1$s\n\nÖffne die Steuerung, um zu sehen, welche Aktionen erlaubt sind. Wenn Loq In aktiv ist, deaktiviere es zuerst mit einer bereits aktiven Steuerung, bevor du die Steuerung änderst.</string>
     <string name="control_mode_blocked_open_controls">Steuerungseinstellungen</string>
     <string name="mode_blocked_tile_action">Die Schnelleinstellungen-Steuerung ist im aktuellen Modus nicht verfügbar.</string>
-    <string name="mode_blocked_button_action">Manuelle Buttons sind durch den aktuellen Steuerungsmodus deaktiviert.</string>
+    <string name="mode_blocked_button_action">Der Home-Button ist in der Steuerung deaktiviert.</string>
     <string name="mode_blocked_button_disable_enable_only">Manuelle Buttons können Loq In hier nur einschalten. Zum Ausschalten nutze die erlaubte Steuerungsmethode.</string>
 
     <!-- ====================================================== -->
     <!-- Mixed mode channels -->
     <!-- ====================================================== -->
-    <string name="pref_mixed_allow_schedule_title">Zeitplan-Kanal erlauben</string>
-    <string name="pref_mixed_allow_schedule_summary">Erlaubt Zeitplänen, Loq In zu aktivieren/deaktivieren.</string>
-    <string name="toggle_detail_mixed_allow_schedule">Wenn aktiv, dürfen Zeitpläne im gemischten Modus den Loq In-Status ändern.</string>
-    <string name="pref_mixed_allow_nfc_title">NFC-Steuerung</string>
-    <string name="pref_mixed_allow_nfc_summary">Erlaubt NFC-Aktionen zur Steuerung von Loq In.</string>
-    <string name="toggle_detail_mixed_allow_nfc">Wenn aktiviert, werden NFC-Aktionen im gemischten Modus akzeptiert, inklusive geschriebener Tags und gekoppelter Tags. Andere erlaubte Kanäle funktionieren weiterhin.</string>
-    <string name="pref_mixed_allow_qr_title">QR-Steuerung</string>
-    <string name="pref_mixed_allow_qr_summary">Erlaubt QR-Aktionen zur Steuerung.</string>
-    <string name="toggle_detail_mixed_allow_qr">Wenn aktiviert, ist die QR-Steuerung im gemischten Modus erlaubt.</string>
-    <string name="pref_mixed_allow_barcode_title">Barcode-Steuerung</string>
-    <string name="pref_mixed_allow_barcode_summary">Erlaubt Barcode-Aktionen zur Steuerung von Loq In.</string>
-    <string name="toggle_detail_mixed_allow_barcode">Wenn aktiviert, werden gespeicherte Barcode-Aktionen im gemischten Modus akzeptiert.</string>
-    <string name="pref_mixed_allow_button_title">Manuelle Steuerung</string>
-    <string name="pref_mixed_allow_button_summary">Erlaubt Home-Buttons und Schnelleinstellungen-Kacheln, Loq In ein- und auszuschalten.</string>
+    <string name="pref_mixed_allow_schedule_title">Zeitpläne</string>
+    <string name="pref_mixed_allow_schedule_summary">Deine Zeitpläne schalten Loq In ein und aus.</string>
+    <string name="toggle_detail_mixed_allow_schedule">Wenn aktiviert, können Zeitpläne Loq In ein- und ausschalten.</string>
+    <string name="pref_mixed_allow_nfc_title">NFC-Tags</string>
+    <string name="pref_mixed_allow_nfc_summary">Halte ein gekoppeltes Tag an, um Loq In ein- oder auszuschalten.</string>
+    <string name="toggle_detail_mixed_allow_nfc">Wenn aktiviert, werden NFC-Aktionen akzeptiert, inklusive geschriebener Tags und gekoppelter Tags. Andere aktive Steuerungen funktionieren weiterhin.</string>
+    <string name="pref_mixed_allow_qr_title">QR-Codes</string>
+    <string name="pref_mixed_allow_qr_summary">Scanne deinen Loq In-QR-Code.</string>
+    <string name="toggle_detail_mixed_allow_qr">Wenn aktiviert, kann ein Loq In-QR-Code Loq In ein- und ausschalten.</string>
+    <string name="pref_mixed_allow_barcode_title">Barcodes</string>
+    <string name="pref_mixed_allow_barcode_summary">Scanne einen verknüpften Barcode.</string>
+    <string name="toggle_detail_mixed_allow_barcode">Wenn aktiviert, werden gespeicherte Barcode-Aktionen akzeptiert.</string>
+    <string name="pref_mixed_allow_button_title">Home-Button und Kachel</string>
+    <string name="pref_mixed_allow_button_summary">Aktivieren und Deaktivieren auf Home und in den Schnelleinstellungen.</string>
     <string name="toggle_detail_mixed_allow_button">Wenn aktiviert, können Home-Buttons und Schnelleinstellungen-Kacheln Loq In vollständig steuern, also auch ausschalten. Deaktiviere das, wenn manuelle Steuerung nur den Fokus starten soll; dann wird die separate Nur-Aktivieren-Option angezeigt.</string>
-    <string name="pref_allow_button_enable_title">Manuelle Steuerung nur zum Aktivieren</string>
-    <string name="pref_allow_button_enable_summary">Erlaubt Home-Buttons und Schnelleinstellungen-Kacheln, Loq In zu aktivieren. Ausschalten braucht weiterhin eine erlaubte Steuerungsmethode.</string>
-    <string name="toggle_detail_allow_button_enable">Wenn aktiviert, können Home-Buttons und Schnelleinstellungen-Kacheln Loq In in jedem Kontrollmodus einschalten. Ausschalten braucht weiterhin die aktuell erlaubten Steuerungsmethoden.</string>
+    <string name="pref_allow_button_enable_title">Button kann weiterhin einschalten</string>
+    <string name="pref_allow_button_enable_summary">Der Home-Button und die Kachel können Loq In einschalten. Ausschalten braucht eine andere Steuerung.</string>
+    <string name="toggle_detail_allow_button_enable">Wenn aktiviert, können Home-Buttons und Schnelleinstellungen-Kacheln Loq In einschalten, selbst wenn die Home-Button-Steuerung deaktiviert ist. Ausschalten braucht weiterhin eine andere Steuerung.</string>
     <string name="pref_lock_active_temporary_timer_title">Aktiven temporären Timer sperren</string>
     <string name="pref_lock_active_temporary_timer_summary">Home kann einen laufenden Schutz-Timer nicht ersetzen oder verkürzen. Eine temporäre Pause kann nur beendet werden, um den Schutz wiederherzustellen. Erlaubte NFC-, QR- und Barcode-Aktionen funktionieren weiter.</string>
     <string name="mixed_channels_locked_while_loqin_enabled">Deaktiviere Loq In, um Steuerungsmethoden und Zugriffsregeln zu bearbeiten.</string>
@@ -102,7 +102,7 @@
     <string name="pref_mixed_allow_schedule_editing_summary">Erlaubt das Hinzufügen, Bearbeiten, Löschen und Umschalten von Zeitplänen, während Loq In aktiv ist.</string>
     <string name="pref_mixed_allow_nfc_tag_writing_title">NFC-Tag-Schreiben erlauben</string>
     <string name="pref_mixed_allow_nfc_tag_writing_summary">Erlaubt das Schreiben und Koppeln neuer NFC-Tags, während Loq In aktiv ist.</string>
-    <string name="toggle_detail_mixed_allow_nfc_tag_writing">Standardmäßig ist das aus Sicherheitsgründen gesperrt, solange Loq In aktiv ist. Aktiviere dies nur, wenn das Schreiben oder Koppeln neuer NFC-Tags trotz aktivem Schutz gewünscht ist.</string>
+    <string name="toggle_detail_mixed_allow_nfc_tag_writing">Standardmäßig aus Sicherheitsgründen gesperrt, solange Loq In aktiv ist. Aktiviere dies nur, wenn du bei aktivem Schutz bewusst neue NFC-Tags schreiben oder koppeln möchtest, unabhängig von den aktiven Steuerungen.</string>
 
     <!-- ====================================================== -->
     <!-- Feature access -->
@@ -296,7 +296,7 @@
     <string name="home_custom_active_timer">Aktive Zeit</string>
     <string name="home_custom_main_button">Aktivieren/Deaktivieren</string>
     <string name="home_custom_active_profile">Aktives Profil</string>
-    <string name="home_custom_control_mode">Kontrollmodus</string>
+    <string name="home_custom_control_mode">Steuerung</string>
     <string name="home_custom_temporary">Temporäre Steuerung</string>
     <string name="home_custom_emergency">Notfall-Entsperrung</string>
     <string name="home_custom_quick_actions">Schnellaktionen</string>
@@ -310,7 +310,7 @@
     <string name="home_custom_active_timer_summary">Zeigt, wie lange der aktuelle Schutzstatus bereits aktiv ist.</string>
     <string name="home_custom_main_button_summary">Zeigt den Hauptbutton zum Aktivieren oder Deaktivieren von Loq In.</string>
     <string name="home_custom_active_profile_summary">Zeigt die aktuell aktive Profil-Zeile.</string>
-    <string name="home_custom_control_mode_summary">Zeigt Schedule, NFC, QR, Barcode oder Mixed Mode.</string>
+    <string name="home_custom_control_mode_summary">Zeigt, welche Steuerungen aktiv sind.</string>
     <string name="home_custom_temporary_summary">Zeigt Temporär aktivieren oder Temporär deaktivieren und den aktuellen Status.</string>
     <string name="home_custom_emergency_summary">Zeigt Status und Shortcut der Notfall-Entsperrung.</string>
     <string name="home_custom_quick_actions_summary">Zeigt den Schnellaktionen-Bereich.</string>

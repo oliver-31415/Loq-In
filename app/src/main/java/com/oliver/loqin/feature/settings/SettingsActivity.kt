@@ -278,11 +278,10 @@ class SettingsActivity : AppCompatActivity() {
             startActivity(Intent(this, PrivacyReportActivity::class.java))
         }
 
-        // Individual control-mode settings.
-        add(R.string.pref_mode_nfc_title, "NFC control mode") { openProtectedActivity(Intent(this, BlockingModesActivity::class.java)) }
-        add(R.string.pref_mode_qr_title, "QR control mode") { openProtectedActivity(Intent(this, BlockingModesActivity::class.java)) }
-        add(R.string.pref_mode_barcode_title, "barcode control mode") { openProtectedActivity(Intent(this, BlockingModesActivity::class.java)) }
-        add(R.string.pref_mode_schedule_title, "schedule control mode automation") { openProtectedActivity(Intent(this, BlockingModesActivity::class.java)) }
+        // Controls: one entry for every channel switch (Home button, schedules, NFC, QR, barcode, partner).
+        add(R.string.blocking_mode_title, "controls control mode button tile NFC QR barcode schedule partner Steuerung") {
+            openProtectedActivity(Intent(this, BlockingModesActivity::class.java))
+        }
         add(R.string.pref_require_nfc_unlock_title, "NFC required disable lock") { openToggleSection(ToggleOptionsActivity.SECTION_SAFETY) }
         add(R.string.schedules_title, "schedule Wi-Fi Bluetooth location time automation") { startActivity(Intent(this, SchedulesActivity::class.java)) }
 
