@@ -447,15 +447,16 @@ class HeroBlobDrawable(
         val hx = (hotX - cx) * w
         val hy = (hotY - cy) * h
         val hd = sqrt(hx * hx + hy * hy).coerceAtLeast(1f)
+        val hDirX = hx / hd
+        val hDirY = hy / hd
         for (i in 0 until POINTS) {
             val along = cosT[i] * headX + sinT[i] * headY
             var target = stretch * (along * along - 0.5f)
             if (pressed) {
-                val toward = max(0f, (cosT[i] * hx + sinT[i] * hy) / hd)
-                target += 0.2f * toward * toward * toward
+                target += 0.2f * BlobSpringMath.directionalBulge(cosT[i], sinT[i], hDirX, hDirY)
             }
             target += 0.010f * sin(time * 1.6f + i * 0.63f)
-            offsetV[i] += (130f * (target - offset[i]) - 8f * offsetV[i]) * dt
+            offsetV[i] = BlobSpringMath.stepVelocity(offset[i], offsetV[i], target, 130f, 8f, dt)
             offset[i] += offsetV[i] * dt
         }
 
@@ -840,23 +841,8 @@ class HeroBlobDrawable(
         canvas.drawPath(circlePath, blobPaint)
     }
 
-    // Catmull-Rom through the points, as cubic Béziers: one smooth closed outline.
-    private fun smoothClosed(path: Path, xs: FloatArray, ys: FloatArray) {
-        path.reset()
-        val n = xs.size
-        path.moveTo(xs[0], ys[0])
-        for (i in 0 until n) {
-            val i0 = (i - 1 + n) % n
-            val i2 = (i + 1) % n
-            val i3 = (i + 2) % n
-            path.cubicTo(
-                xs[i] + (xs[i2] - xs[i0]) / 6f, ys[i] + (ys[i2] - ys[i0]) / 6f,
-                xs[i2] - (xs[i3] - xs[i]) / 6f, ys[i2] - (ys[i3] - ys[i]) / 6f,
-                xs[i2], ys[i2],
-            )
-        }
-        path.close()
-    }
+    private fun smoothClosed(path: Path, xs: FloatArray, ys: FloatArray) =
+        buildSmoothClosedBlobPath(path, xs, ys)
 
     // Outline radius of the body (centre-relative, in px) in direction [theta].
     private fun bodyRadiusAt(theta: Float, r: Float): Float {
@@ -913,113 +899,20 @@ class HeroBlobDrawable(
         bodyX: Float = 0f,
         bodyY: Float = 0f,
         bodyR: Float = 0f,
-    ) {
-        val dx = bx - ax
-        val dy = by - ay
-        val d = sqrt(dx * dx + dy * dy)
-        if (ar <= 0f || br <= 0f || d <= abs(ar - br) || d < 1f) return
-        val u1: Float
-        val u2: Float
-        if (d < ar + br) {
-            u1 = kotlin.math.acos(((ar * ar + d * d - br * br) / (2f * ar * d)).coerceIn(-1f, 1f))
-            u2 = kotlin.math.acos(((br * br + d * d - ar * ar) / (2f * br * d)).coerceIn(-1f, 1f))
-        } else {
-            u1 = 0f
-            u2 = 0f
-        }
-        val centre = atan2(dy, dx)
-        val maxSpread = kotlin.math.acos(((ar - br) / d).coerceIn(-1f, 1f))
-        val pi = PI.toFloat()
-        val a1 = centre + u1 + (maxSpread - u1) * v
-        val a2 = centre - u1 - (maxSpread - u1) * v
-        val a3 = centre + pi - u2 - (pi - u2 - maxSpread) * v
-        val a4 = centre - pi + u2 + (pi - u2 - maxSpread) * v
-        var p1x = ax + cos(a1) * ar
-        var p1y = ay + sin(a1) * ar
-        var p2x = ax + cos(a2) * ar
-        var p2y = ay + sin(a2) * ar
-        if (body) {
-            // Start exactly on the body's real outline (just inside it), not on the helper circle.
-            val t1 = atan2(p1y - bodyY, p1x - bodyX)
-            val t2 = atan2(p2y - bodyY, p2x - bodyX)
-            val e1 = bodyRadiusAt(t1, bodyR) * 0.995f
-            val e2 = bodyRadiusAt(t2, bodyR) * 0.995f
-            p1x = bodyX + cos(t1) * e1
-            p1y = bodyY + sin(t1) * e1
-            p2x = bodyX + cos(t2) * e2
-            p2y = bodyY + sin(t2) * e2
-        }
-        val p3x = bx + cos(a3) * br
-        val p3y = by + sin(a3) * br
-        val p4x = bx + cos(a4) * br
-        val p4y = by + sin(a4) * br
-        // Handle length: shorter as the neck stretches, so it narrows in the middle. Shortened
-        // further if the two sides would cross (a bow-tie instead of a thread).
-        val p13 = sqrt((p3x - p1x) * (p3x - p1x) + (p3y - p1y) * (p3y - p1y))
-        var handle = min(v * 2.4f, p13 / (ar + br)) * min(1f, d * 2f / (ar + br))
-        val nx = -dy / d
-        val ny = dx / d
-        // a1 lies between the axis and half a turn round from it, so the p1 side is +n. (Taken
-        // before the body's outline moved p1, which could otherwise flip it.)
-        val side = 1f
-        // Each side of the neck must stay on its own side of the axis between the two centres, or
-        // the shape folds into a bow-tie. With the body's real outline as the start, the two sides
-        // aren't mirror images, so both are checked.
-        val margin = max(0.5f, br * 0.015f)
-        var h1 = 0f
-        var h2 = 0f
-        var open = false
-        for (attempt in 0 until 5) {
-            h1 = ar * handle
-            h2 = br * handle
-            val c1x = p1x + cos(a1 - pi / 2) * h1
-            val c1y = p1y + sin(a1 - pi / 2) * h1
-            val c3x = p3x + cos(a3 + pi / 2) * h2
-            val c3y = p3y + sin(a3 + pi / 2) * h2
-            val c4x = p4x + cos(a4 - pi / 2) * h2
-            val c4y = p4y + sin(a4 - pi / 2) * h2
-            val c2x = p2x + cos(a2 + pi / 2) * h1
-            val c2y = p2y + sin(a2 + pi / 2) * h1
-            val top = across(ax, ay, nx, ny, side, (p1x + 3f * c1x + 3f * c3x + p3x) / 8f, (p1y + 3f * c1y + 3f * c3y + p3y) / 8f)
-            val bottom = across(ax, ay, nx, ny, side, (p4x + 3f * c4x + 3f * c2x + p2x) / 8f, (p4y + 3f * c4y + 3f * c2y + p2y) / 8f)
-            if (top >= margin && bottom <= -margin) {
-                open = true
-                break
-            }
-            handle *= 0.6f
-        }
-        if (!open) {
-            // Straight sides, if their ends are on opposite sides of the axis; otherwise the neck
-            // would cross itself, and it is better left out for that frame.
-            val straightOk = across(ax, ay, nx, ny, side, p1x, p1y) > 0f && across(ax, ay, nx, ny, side, p3x, p3y) > 0f &&
-                across(ax, ay, nx, ny, side, p2x, p2y) < 0f && across(ax, ay, nx, ny, side, p4x, p4y) < 0f
-            if (!straightOk) return
-            h1 = 0f
-            h2 = 0f
-        }
-        path.moveTo(p1x, p1y)
-        path.cubicTo(
-            p1x + cos(a1 - pi / 2) * h1, p1y + sin(a1 - pi / 2) * h1,
-            p3x + cos(a3 + pi / 2) * h2, p3y + sin(a3 + pi / 2) * h2,
-            p3x, p3y,
-        )
-        // Close through the centres: those segments always stay inside the droplet and the body
-        // (the outline is star-shaped around its centre), so no straight edge shows.
-        path.lineTo(bx, by)
-        path.lineTo(p4x, p4y)
-        path.cubicTo(
-            p4x + cos(a4 - pi / 2) * h2, p4y + sin(a4 - pi / 2) * h2,
-            p2x + cos(a2 + pi / 2) * h1, p2y + sin(a2 + pi / 2) * h1,
-            p2x, p2y,
-        )
-        if (body) path.lineTo(bodyX, bodyY) else path.lineTo(ax, ay)
-        path.close()
-    }
-
-    // Signed distance of ([x], [y]) from the axis through ([ax], [ay]) with unit normal
-    // ([nx], [ny]), positive on [side].
-    private fun across(ax: Float, ay: Float, nx: Float, ny: Float, side: Float, x: Float, y: Float): Float =
-        ((x - ax) * nx + (y - ay) * ny) * side
+    ) = addBlobGooBridge(
+        path = path,
+        ax = ax,
+        ay = ay,
+        ar = ar,
+        bx = bx,
+        by = by,
+        br = br,
+        v = v,
+        body = body,
+        bodyX = bodyX,
+        bodyY = bodyY,
+        bodyRadiusAt = { theta -> bodyRadiusAt(theta, bodyR) },
+    )
 
     private companion object {
         const val POINTS = 40
@@ -1044,3 +937,138 @@ class HeroBlobDrawable(
         const val DROP_RY = 0.36f
     }
 }
+
+/** Catmull-Rom through ([xs], [ys]) as cubic Béziers: one smooth closed blob outline. */
+internal fun buildSmoothClosedBlobPath(path: Path, xs: FloatArray, ys: FloatArray) {
+    path.reset()
+    val n = xs.size
+    if (n < 3) return
+    path.moveTo(xs[0], ys[0])
+    for (i in 0 until n) {
+        val i0 = (i - 1 + n) % n
+        val i2 = (i + 1) % n
+        val i3 = (i + 2) % n
+        path.cubicTo(
+            xs[i] + (xs[i2] - xs[i0]) / 6f, ys[i] + (ys[i2] - ys[i0]) / 6f,
+            xs[i2] - (xs[i3] - xs[i]) / 6f, ys[i2] - (ys[i3] - ys[i]) / 6f,
+            xs[i2], ys[i2],
+        )
+    }
+    path.close()
+}
+
+/**
+ * Shared metaball neck between a blob body (centre [ax],[ay], helper radius [ar]) and a droplet
+ * (centre [bx],[by], radius [br]): leaves each outline tangentially and curves inward like liquid
+ * pulled into a thread. [v] controls neck thickness (0.6 = thick join, toward 0 = thin thread).
+ */
+internal inline fun addBlobGooBridge(
+    path: Path,
+    ax: Float,
+    ay: Float,
+    ar: Float,
+    bx: Float,
+    by: Float,
+    br: Float,
+    v: Float,
+    body: Boolean = false,
+    bodyX: Float = 0f,
+    bodyY: Float = 0f,
+    bodyRadiusAt: (Float) -> Float = { ar },
+) {
+    val dx = bx - ax
+    val dy = by - ay
+    val d = sqrt(dx * dx + dy * dy)
+    if (ar <= 0f || br <= 0f || d <= abs(ar - br) || d < 1f) return
+    val u1: Float
+    val u2: Float
+    if (d < ar + br) {
+        u1 = kotlin.math.acos(((ar * ar + d * d - br * br) / (2f * ar * d)).coerceIn(-1f, 1f))
+        u2 = kotlin.math.acos(((br * br + d * d - ar * ar) / (2f * br * d)).coerceIn(-1f, 1f))
+    } else {
+        u1 = 0f
+        u2 = 0f
+    }
+    val centre = atan2(dy, dx)
+    val maxSpread = kotlin.math.acos(((ar - br) / d).coerceIn(-1f, 1f))
+    val pi = PI.toFloat()
+    val a1 = centre + u1 + (maxSpread - u1) * v
+    val a2 = centre - u1 - (maxSpread - u1) * v
+    val a3 = centre + pi - u2 - (pi - u2 - maxSpread) * v
+    val a4 = centre - pi + u2 + (pi - u2 - maxSpread) * v
+    var p1x = ax + cos(a1) * ar
+    var p1y = ay + sin(a1) * ar
+    var p2x = ax + cos(a2) * ar
+    var p2y = ay + sin(a2) * ar
+    if (body) {
+        // Start exactly on the body's real outline (just inside it), not on the helper circle.
+        val t1 = atan2(p1y - bodyY, p1x - bodyX)
+        val t2 = atan2(p2y - bodyY, p2x - bodyX)
+        val e1 = bodyRadiusAt(t1) * 0.995f
+        val e2 = bodyRadiusAt(t2) * 0.995f
+        p1x = bodyX + cos(t1) * e1
+        p1y = bodyY + sin(t1) * e1
+        p2x = bodyX + cos(t2) * e2
+        p2y = bodyY + sin(t2) * e2
+    }
+    val p3x = bx + cos(a3) * br
+    val p3y = by + sin(a3) * br
+    val p4x = bx + cos(a4) * br
+    val p4y = by + sin(a4) * br
+    // Handle length: shorter as the neck stretches, so it narrows in the middle. Shortened
+    // further if the two sides would cross (a bow-tie instead of a thread).
+    val p13 = sqrt((p3x - p1x) * (p3x - p1x) + (p3y - p1y) * (p3y - p1y))
+    var handle = min(v * 2.4f, p13 / (ar + br)) * min(1f, d * 2f / (ar + br))
+    val nx = -dy / d
+    val ny = dx / d
+    val side = 1f
+    val margin = max(0.5f, br * 0.015f)
+    var h1 = 0f
+    var h2 = 0f
+    var open = false
+    for (attempt in 0 until 5) {
+        h1 = ar * handle
+        h2 = br * handle
+        val c1x = p1x + cos(a1 - pi / 2) * h1
+        val c1y = p1y + sin(a1 - pi / 2) * h1
+        val c3x = p3x + cos(a3 + pi / 2) * h2
+        val c3y = p3y + sin(a3 + pi / 2) * h2
+        val c4x = p4x + cos(a4 - pi / 2) * h2
+        val c4y = p4y + sin(a4 - pi / 2) * h2
+        val c2x = p2x + cos(a2 + pi / 2) * h1
+        val c2y = p2y + sin(a2 + pi / 2) * h1
+        val top = blobAcross(ax, ay, nx, ny, side, (p1x + 3f * c1x + 3f * c3x + p3x) / 8f, (p1y + 3f * c1y + 3f * c3y + p3y) / 8f)
+        val bottom = blobAcross(ax, ay, nx, ny, side, (p4x + 3f * c4x + 3f * c2x + p2x) / 8f, (p4y + 3f * c4y + 3f * c2y + p2y) / 8f)
+        if (top >= margin && bottom <= -margin) {
+            open = true
+            break
+        }
+        handle *= 0.6f
+    }
+    if (!open) {
+        val straightOk = blobAcross(ax, ay, nx, ny, side, p1x, p1y) > 0f && blobAcross(ax, ay, nx, ny, side, p3x, p3y) > 0f &&
+            blobAcross(ax, ay, nx, ny, side, p2x, p2y) < 0f && blobAcross(ax, ay, nx, ny, side, p4x, p4y) < 0f
+        if (!straightOk) return
+        h1 = 0f
+        h2 = 0f
+    }
+    path.moveTo(p1x, p1y)
+    path.cubicTo(
+        p1x + cos(a1 - pi / 2) * h1, p1y + sin(a1 - pi / 2) * h1,
+        p3x + cos(a3 + pi / 2) * h2, p3y + sin(a3 + pi / 2) * h2,
+        p3x, p3y,
+    )
+    path.lineTo(bx, by)
+    path.lineTo(p4x, p4y)
+    path.cubicTo(
+        p4x + cos(a4 - pi / 2) * h2, p4y + sin(a4 - pi / 2) * h2,
+        p2x + cos(a2 + pi / 2) * h1, p2y + sin(a2 + pi / 2) * h1,
+        p2x, p2y,
+    )
+    if (body) path.lineTo(bodyX, bodyY) else path.lineTo(ax, ay)
+    path.close()
+}
+
+@PublishedApi
+internal fun blobAcross(ax: Float, ay: Float, nx: Float, ny: Float, side: Float, x: Float, y: Float): Float =
+    ((x - ax) * nx + (y - ay) * ny) * side

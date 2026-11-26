@@ -72,6 +72,7 @@ class BlockerActivity : ComponentActivity() {
     private lateinit var debugInfoButton: ImageButton
     private lateinit var btnClose: Button
     private var blockReasonSnapshot: LastBlockReasonStore.Snapshot? = null
+    private var blockerBlobDrawable: BlockerBlobDrawable? = null
 
     private val handler = Handler(Looper.getMainLooper())
     private var tickRunning = false
@@ -228,6 +229,7 @@ class BlockerActivity : ComponentActivity() {
 
     override fun onPause() {
         flushDelta()
+        blockerBlobDrawable?.stopAndReset()
         lastPausedAtRealtime = SystemClock.elapsedRealtime()
         hasWindowFocusNow = false
         isVisible = false
@@ -266,11 +268,21 @@ class BlockerActivity : ComponentActivity() {
         val density = resources.displayMetrics.density
         val strong = com.oliver.loqin.ui.RuleTileStyle.strongAccent(this)
         val page = ContextCompat.getColor(this, R.color.loqin_bg)
-        findViewById<View>(R.id.blocker_blob)?.background = android.graphics.drawable.GradientDrawable().apply {
-            // Uneven corner radii read as an organic shape, like the Home card's blobs.
-            cornerRadii = floatArrayOf(120f, 96f, 140f, 110f, 90f, 130f, 150f, 100f).map { it * density }.toFloatArray()
-            setColor(ColorUtils.compositeColors(ColorUtils.setAlphaComponent(AccentColor.getAccentColorInt(this@BlockerActivity), 0x38), page))
-        }
+        val blobColor = ColorUtils.compositeColors(
+            ColorUtils.setAlphaComponent(AccentColor.getAccentColorInt(this), 0x38),
+            page,
+        )
+        val iconTile = findViewById<View>(R.id.blocker_icon_tile)
+        val blobDrawable = BlockerBlobDrawable(
+            color = blobColor,
+            onShiftChanged = { shiftX, shiftY ->
+                iconTile?.translationX = shiftX * BLOB_ICON_FOLLOW_RATIO
+                iconTile?.translationY = shiftY * BLOB_ICON_FOLLOW_RATIO
+            },
+        )
+        blockerBlobDrawable = blobDrawable
+        findViewById<View>(R.id.blocker_blob)?.background = blobDrawable
+        attachBlockerBlobTouch(blobDrawable)
         findViewById<ImageView>(R.id.blocker_app_icon)?.background = android.graphics.drawable.GradientDrawable().apply {
             cornerRadius = 32 * density
             setColor(ContextCompat.getColor(this@BlockerActivity, R.color.foqos_surface))
@@ -286,6 +298,82 @@ class BlockerActivity : ComponentActivity() {
         debugInfoButton.imageTintList = android.content.res.ColorStateList.valueOf(strong)
         btnClose.backgroundTintList = android.content.res.ColorStateList.valueOf(strong)
         btnClose.setTextColor(if (AccentColor.prefersDarkText(strong)) Color.BLACK else Color.WHITE)
+    }
+
+    /**
+     * Forwards touches on the decorative art stage (including drags starting on the app icon) to
+     * the blob without interfering with buttons or vertical scrolling. Excluded from TalkBack via
+     * `importantForAccessibility="no"` in the layout.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun attachBlockerBlobTouch(blob: BlockerBlobDrawable) {
+        val stage = findViewById<View>(R.id.blocker_icon_stage) ?: return
+        val scroll = findViewById<android.widget.ScrollView>(R.id.blocker_scroll)
+        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+        var activePointerId = android.view.MotionEvent.INVALID_POINTER_ID
+        var startX = 0f
+        var startY = 0f
+
+        stage.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                        return@setOnTouchListener false
+                    }
+                    activePointerId = ev.getPointerId(0)
+                    startX = ev.x
+                    startY = ev.y
+                    blob.touch(ev.x - v.width * 0.5f, ev.y - v.height * 0.5f, down = true)
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val idx = ev.findPointerIndex(activePointerId)
+                    if (idx < 0) return@setOnTouchListener false
+                    val x = ev.getX(idx)
+                    val y = ev.getY(idx)
+                    val canScroll = scroll != null &&
+                        (scroll.canScrollVertically(1) || scroll.canScrollVertically(-1))
+                    if (!canScroll) {
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                    } else {
+                        val dx = kotlin.math.abs(x - startX)
+                        val dy = kotlin.math.abs(y - startY)
+                        // Horizontal drags stay with the blob; vertical drags stay with ScrollView.
+                        if (dx > touchSlop && dx > dy * 1.5f) {
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                    }
+                    blob.touch(x - v.width * 0.5f, y - v.height * 0.5f, down = true)
+                    true
+                }
+                android.view.MotionEvent.ACTION_POINTER_UP -> {
+                    val upIdx = ev.actionIndex
+                    if (ev.getPointerId(upIdx) == activePointerId) {
+                        val newIdx = if (upIdx == 0) 1 else 0
+                        if (newIdx < ev.pointerCount) {
+                            activePointerId = ev.getPointerId(newIdx)
+                            blob.touch(
+                                ev.getX(newIdx) - v.width * 0.5f,
+                                ev.getY(newIdx) - v.height * 0.5f,
+                                down = true,
+                            )
+                        }
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    val idx = ev.findPointerIndex(activePointerId)
+                    val x = if (idx >= 0) ev.getX(idx) else ev.x
+                    val y = if (idx >= 0) ev.getY(idx) else ev.y
+                    activePointerId = android.view.MotionEvent.INVALID_POINTER_ID
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    blob.touch(x - v.width * 0.5f, y - v.height * 0.5f, down = false)
+                    true
+                }
+                else -> false
+            }
+        }
     }
 
     /**
@@ -626,6 +714,7 @@ class BlockerActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val BLOB_ICON_FOLLOW_RATIO = 0.5f
         private const val EXTRA_PKG = "pkg"
         private const val EXTRA_BRING_TO_FRONT = "bring_to_front"
         private const val EXTRA_LABEL = "label"
