@@ -98,8 +98,7 @@
     </plurals>
     <string name="schedules_disabled_title">Zeitpläne sind deaktiviert</string>
     <string name="schedules_disabled_body">Zeitpläne sind in der Steuerung deaktiviert. Bestehende Zeitpläne bleiben sichtbar, werden aber erst ausgeführt, wenn du Zeitpläne aktivierst.</string>
-    <string name="schedules_disabled_footer_mode">Aktive Steuerung: %1$s</string>
-    <string name="schedules_disabled_action_open_controls">Schutzsteuerung öffnen</string>
+    <string name="schedules_disabled_action_turn_on">Zeitpläne aktivieren</string>
     <string name="schedules_subtitle_fmt">%1$s - %2$s</string>
     <string name="schedules_label_value_fmt">%1$s: %2$s</string>
     <string name="schedules_label_value_multiline_fmt">%1$s\n%2$s</string>

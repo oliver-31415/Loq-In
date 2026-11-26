@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Routine editor: If (conditions joined by All or Any) → Then (profile, on or off, phone modes). -->
+<!-- Routine editor: If (conditions joined by All or Any) → Then (on or off, profile) → Phone modes. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -128,6 +128,29 @@
 
             <com.oliver.loqin.ui.widgets.ListGroupLayout
                 android:id="@+id/groupRoutineThen"
+                style="@style/LoqIn.ListGroup" />
+
+            <!-- Phone modes, held only while the routine runs -->
+            <TextView
+                android:id="@+id/tvRoutineModesHeader"
+                style="@style/LoqIn.SectionHeader"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:accessibilityHeading="true"
+                android:text="@string/phone_modes_title" />
+
+            <TextView
+                android:id="@+id/tvRoutineModesSummary"
+                style="@style/LoqIn.RowSummary"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="@dimen/section_header_gap"
+                android:paddingStart="@dimen/page_margin"
+                android:paddingEnd="@dimen/page_margin"
+                android:text="@string/routine_phone_modes_sub" />
+
+            <com.oliver.loqin.ui.widgets.ListGroupLayout
+                android:id="@+id/groupRoutineModes"
                 style="@style/LoqIn.ListGroup" />
 
             <TextView

@@ -26,7 +26,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Bundle
@@ -53,6 +52,7 @@ import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipDrawable
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.timepicker.MaterialTimePicker
@@ -123,6 +123,9 @@ class RoutineEditorActivity : AppCompatActivity() {
 
     private lateinit var groupConditions: ListGroupLayout
     private lateinit var groupThen: ListGroupLayout
+    private lateinit var groupModes: ListGroupLayout
+    private lateinit var modesHeader: View
+    private lateinit var modesSummary: View
     private lateinit var cardGate: View
     private lateinit var gateSummary: TextView
     private lateinit var btnAll: MaterialButton
@@ -161,6 +164,9 @@ class RoutineEditorActivity : AppCompatActivity() {
 
         groupConditions = findViewById(R.id.groupRoutineConditions)
         groupThen = findViewById(R.id.groupRoutineThen)
+        groupModes = findViewById(R.id.groupRoutineModes)
+        modesHeader = findViewById(R.id.tvRoutineModesHeader)
+        modesSummary = findViewById(R.id.tvRoutineModesSummary)
         cardGate = findViewById(R.id.cardRoutineGate)
         gateSummary = findViewById(R.id.tvRoutineGateSummary)
         btnAll = findViewById(R.id.btnRoutineAll)
@@ -270,6 +276,7 @@ class RoutineEditorActivity : AppCompatActivity() {
         renderGate()
         renderConditions()
         renderThen()
+        renderModes()
     }
 
     private fun renderGate() {
@@ -333,56 +340,38 @@ class RoutineEditorActivity : AppCompatActivity() {
                 onClick = { pickProfile() },
             )
         )
-        if (turnOn && PhoneMode.supported().isNotEmpty()) groupThen.addView(phoneModesRow())
     }
 
-    private fun phoneModesRow(): View {
-        val res = resources
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPaddingRelative(
-                res.getDimensionPixelSize(R.dimen.row_padding_start),
-                res.getDimensionPixelSize(R.dimen.row_padding_vertical),
-                res.getDimensionPixelSize(R.dimen.row_padding_end),
-                res.getDimensionPixelSize(R.dimen.row_padding_vertical),
-            )
-        }
-        box.addView(TextView(this).apply {
-            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_LoqIn_RowTitle)
-            setText(R.string.phone_modes_title)
-        })
-        box.addView(TextView(this).apply {
-            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_LoqIn_RowSummary)
-            setText(R.string.routine_phone_modes_sub)
-        }, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(2) })
-        val chips = ChipGroup(this).apply { chipSpacingHorizontal = dp(8) }
-        val iconSize = 18 * res.displayMetrics.density
+    private fun renderModes() {
+        val show = turnOn && PhoneMode.supported().isNotEmpty()
+        modesHeader.isVisible = show
+        modesSummary.isVisible = show
+        groupModes.isVisible = show
+        groupModes.removeAllViews()
+        if (!show) return
         for (mode in PhoneMode.supported()) {
-            val chip = Chip(this).apply {
-                setChipDrawable(ChipDrawable.createFromAttributes(context, null, 0, R.style.LoqIn_DayChip))
-                text = getString(phoneModeLabelRes(mode))
-                isCheckable = true
-                isCheckedIconVisible = false
-                setTypeface(typeface, Typeface.BOLD)
-                chipIcon = ContextCompat.getDrawable(context, phoneModeIconRes(mode))
-                isChipIconVisible = true
-                chipIconSize = iconSize
-                iconStartPadding = 2 * res.displayMetrics.density
-                textStartPadding = 6 * res.displayMetrics.density
+            val switch = MaterialSwitch(this).apply {
                 isChecked = mode in phoneModes
-            }
-            colorChip(chip)
-            chip.chipIconTint = chip.textColors
-            chip.setOnCheckedChangeListener { _, checked ->
-                if (checked) phoneModes += mode else phoneModes -= mode
-                if (phoneModes.isNotEmpty() && !PhoneModeController.hasPolicyAccess(this)) {
-                    runCatching { startActivity(PhoneModeController.policyAccessIntent()) }
+                thumbIconDrawable = ContextCompat.getDrawable(context, R.drawable.loqin_switch_thumb_icon)
+                CustomAccentApplier.tintSwitch(this)
+                contentDescription = getString(phoneModeLabelRes(mode))
+                setOnCheckedChangeListener { _, checked ->
+                    if (checked) phoneModes += mode else phoneModes -= mode
+                    if (checked && !PhoneModeController.hasPolicyAccess(this@RoutineEditorActivity)) {
+                        runCatching { startActivity(PhoneModeController.policyAccessIntent()) }
+                    }
                 }
             }
-            chips.addView(chip)
+            groupModes.addView(
+                row(
+                    iconRes = phoneModeIconRes(mode),
+                    title = getString(phoneModeLabelRes(mode)),
+                    subtitle = null,
+                    onClick = { switch.toggle() },
+                    trailing = switch,
+                )
+            )
         }
-        box.addView(chips, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(8) })
-        return box
     }
 
     // ------------------------------------------------------------------ conditions
@@ -979,11 +968,15 @@ class RoutineEditorActivity : AppCompatActivity() {
             minimumHeight = res.getDimensionPixelSize(
                 if (subtitle == null) R.dimen.row_min_height_one_line else R.dimen.row_min_height
             )
+            // A switch is already 48dp tall; full padding around it made one-line rows taller than two-line ones.
+            val vertical = if (trailing is MaterialSwitch) dp(4) else res.getDimensionPixelSize(R.dimen.row_padding_vertical)
             setPaddingRelative(
                 res.getDimensionPixelSize(R.dimen.row_padding_start),
-                res.getDimensionPixelSize(R.dimen.row_padding_vertical),
-                res.getDimensionPixelSize(if (trailing != null) R.dimen.row_padding_vertical else R.dimen.row_padding_end),
-                res.getDimensionPixelSize(R.dimen.row_padding_vertical),
+                vertical,
+                res.getDimensionPixelSize(
+                    if (trailing != null && trailing !is MaterialSwitch) R.dimen.row_padding_vertical else R.dimen.row_padding_end
+                ),
+                vertical,
             )
             isClickable = true
             isFocusable = true
@@ -1011,7 +1004,11 @@ class RoutineEditorActivity : AppCompatActivity() {
             addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply {
                 marginStart = res.getDimensionPixelSize(R.dimen.row_icon_gap)
             })
-            if (trailing != null) addView(trailing, LinearLayout.LayoutParams(dp(48), dp(48)))
+            if (trailing is MaterialSwitch) {
+                addView(trailing, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(12) })
+            } else if (trailing != null) {
+                addView(trailing, LinearLayout.LayoutParams(dp(48), dp(48)))
+            }
         }
     }
 

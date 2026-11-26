@@ -102,13 +102,13 @@ import com.oliver.loqin.platform.receiver.location.LocationTriggerMonitor
 import com.oliver.loqin.platform.receiver.schedule.ScheduleReceiver
 import com.oliver.loqin.theme.AccentColor
 import com.oliver.loqin.theme.CustomAccentApplier
-import com.oliver.loqin.ui.ControlChannelsText
 import com.oliver.loqin.ui.EdgeToEdgeUtils
 import com.oliver.loqin.ui.widgets.EmptyStateView
 import com.oliver.loqin.ui.LoqInDropdownAdapter
 import com.oliver.loqin.ui.ThemeUtils
 import com.oliver.loqin.ui.applyLoqInStyle
 import com.oliver.loqin.ui.showWarnPill
+import com.oliver.loqin.util.LoqInAppAccessGuard
 import com.oliver.loqin.ui.RuleSummary
 import com.oliver.loqin.ui.RuleTileStyle
 import com.oliver.loqin.ui.widgets.ListGroupLayout
@@ -345,15 +345,24 @@ class SchedulesActivity : AppCompatActivity() {
     }
 
 
-    private fun openProtectionControls() {
-        startActivity(
-            Intent(this, ToggleOptionsActivity::class.java).apply {
-                putExtra(
-                    ToggleOptionsActivity.EXTRA_SCROLL_TO_SECTION,
-                    ToggleOptionsActivity.SECTION_BLOCKING
-                )
+    /** Turns the Schedules control on right here, rather than sending the user to a settings page. */
+    private fun turnOnSchedules() {
+        if (LoqInAppAccessGuard.isControlSettingsLocked(this)) {
+            findViewById<View>(android.R.id.content)
+                .showWarnPill(R.string.mixed_channels_locked_while_loqin_enabled)
+            return
+        }
+        AutomationModeStore.setChannelAllowed(this, AutomationModeStore.Channel.SCHEDULE, true)
+        SchedulePlanner.updateNextAlarm(this)
+        SchedulePlanner.notifyNextChanged(this)
+        // A schedule whose window is already open starts now, not at its next boundary.
+        sendBroadcast(
+            Intent(this, ScheduleReceiver::class.java).apply {
+                action = ScheduleReceiver.ACTION_TICK
+                putExtra("alarm_reason", "schedules_turned_on")
             }
         )
+        refreshList()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -1201,17 +1210,19 @@ class SchedulesActivity : AppCompatActivity() {
             tvStatusTitle.text = getString(R.string.schedules_disabled_title)
             tvStatusBody.isVisible = true
             tvStatusBody.text = getString(R.string.schedules_disabled_body)
-            tvStatusFooter.isVisible = true
-            tvStatusFooter.text = getString(R.string.schedules_disabled_footer_mode, ControlChannelsText.all(this))
+            // One button that does the job; no label, divider or footer around it.
+            tvStatusFooter.isVisible = false
+            tvStatusActionTitle.isVisible = false
             btnStatusAction.isVisible = true
-            btnStatusAction.setText(R.string.schedules_disabled_action_open_controls)
-            btnStatusAction.setOnClickListener { openProtectionControls() }
+            btnStatusAction.setText(R.string.schedules_disabled_action_turn_on)
+            btnStatusAction.setOnClickListener { turnOnSchedules() }
             rowStatusAction.isVisible = true
-            dividerStatus.isVisible = true
+            dividerStatus.isVisible = false
             return
         }
 
         btnStatusInfo.isVisible = true
+        tvStatusActionTitle.isVisible = true
 
         if (enabledSchedules.isEmpty()) {
             cardScheduleHealth.isVisible = false
@@ -1300,8 +1311,8 @@ class SchedulesActivity : AppCompatActivity() {
                 .setTitle(R.string.schedules_disabled_title)
                 .setMessage(R.string.schedules_disabled_body)
                 .setPositiveButton(R.string.ok, null)
-                .setNeutralButton(R.string.schedules_disabled_action_open_controls) { _, _ ->
-                    openProtectionControls()
+                .setNeutralButton(R.string.schedules_disabled_action_turn_on) { _, _ ->
+                    turnOnSchedules()
                 }
                 .showAccented()
             return

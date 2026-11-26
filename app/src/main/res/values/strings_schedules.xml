@@ -98,8 +98,7 @@
     </plurals>
     <string name="schedules_disabled_title">Schedules are disabled</string>
     <string name="schedules_disabled_body">Schedules are switched off in Controls. Existing schedules stay visible, but they won’t run until you turn Schedules on.</string>
-    <string name="schedules_disabled_footer_mode">Controls on: %1$s</string>
-    <string name="schedules_disabled_action_open_controls">Open Protection controls</string>
+    <string name="schedules_disabled_action_turn_on">Turn on schedules</string>
     <string name="schedules_subtitle_fmt">%1$s - %2$s</string>
     <string name="schedules_label_value_fmt">%1$s: %2$s</string>
     <string name="schedules_label_value_multiline_fmt">%1$s\n%2$s</string>
