@@ -33,6 +33,7 @@ import com.oliver.loqin.feature.entry.QuickShortcutRegistrar
 import com.oliver.loqin.platform.phonemode.PhoneModeController
 import com.oliver.loqin.platform.receiver.bluetooth.BluetoothTriggerMonitor
 import com.oliver.loqin.platform.receiver.location.LocationTriggerMonitor
+import com.oliver.loqin.platform.receiver.system.PowerBatteryMonitor
 import com.oliver.loqin.platform.receiver.wifi.WifiTriggerMonitor
 import com.oliver.loqin.security.AppLockManager
 import com.oliver.loqin.security.PartnerCodeStore
@@ -124,6 +125,7 @@ class LoqInApp : Application() {
             runCatching { WifiTriggerMonitor.ensureStarted(appContext) }
             runCatching { BluetoothTriggerMonitor.ensureStarted(appContext) }
             runCatching { LocationTriggerMonitor.ensureStarted(appContext) }
+            runCatching { PowerBatteryMonitor.ensureStarted(appContext) }
 
             runCatching { ManagedDevicePolicyHelper.syncSelfUninstallBlock(appContext) }
 

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Routine editor: If (conditions joined by All or Any) → Then (on or off, profile) → Phone modes. -->
+<!-- Routine editor: Name · If (All/Any + conditions) · Then (ordered steps) · When it ends · Options. -->
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
@@ -34,7 +34,8 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:orientation="vertical"
+            android:paddingBottom="16dp">
 
             <com.google.android.material.textfield.TextInputLayout
                 android:id="@+id/layoutRoutineName"
@@ -75,7 +76,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:orientation="vertical"
-                    android:padding="8dp">
+                    android:padding="10dp">
 
                     <com.google.android.material.button.MaterialButtonToggleGroup
                         android:id="@+id/toggleRoutineGate"
@@ -106,10 +107,10 @@
                         style="@style/LoqIn.RowSummary"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
+                        android:layout_marginStart="8dp"
                         android:layout_marginTop="8dp"
-                        android:layout_marginEnd="12dp"
-                        android:layout_marginBottom="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_marginBottom="4dp"
                         android:accessibilityLiveRegion="polite" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
@@ -127,40 +128,92 @@
                 android:text="@string/routine_then" />
 
             <com.oliver.loqin.ui.widgets.ListGroupLayout
-                android:id="@+id/groupRoutineThen"
+                android:id="@+id/groupRoutineSteps"
                 style="@style/LoqIn.ListGroup" />
 
-            <!-- Phone modes, held only while the routine runs -->
+            <!-- When it ends -->
             <TextView
-                android:id="@+id/tvRoutineModesHeader"
                 style="@style/LoqIn.SectionHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:accessibilityHeading="true"
-                android:text="@string/phone_modes_title" />
+                android:text="@string/routine_when_ends_header" />
 
-            <TextView
-                android:id="@+id/tvRoutineModesSummary"
-                style="@style/LoqIn.RowSummary"
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardRoutineEndMode"
+                style="@style/LoqIn.PageCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="@dimen/section_header_gap"
-                android:paddingStart="@dimen/page_margin"
-                android:paddingEnd="@dimen/page_margin"
-                android:text="@string/routine_phone_modes_sub" />
+                android:layout_marginBottom="@dimen/block_gap">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="10dp">
+
+                    <com.google.android.material.button.MaterialButtonToggleGroup
+                        android:id="@+id/toggleRoutineEndMode"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:selectionRequired="true"
+                        app:singleSelection="true">
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnEndUndo"
+                            style="@style/LoqIn.Segment"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/routine_end_undo" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnEndSteps"
+                            style="@style/LoqIn.Segment"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/routine_end_steps" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btnEndNothing"
+                            style="@style/LoqIn.Segment"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="@string/routine_end_nothing" />
+                    </com.google.android.material.button.MaterialButtonToggleGroup>
+
+                    <TextView
+                        android:id="@+id/tvRoutineEndSummary"
+                        style="@style/LoqIn.RowSummary"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_marginTop="8dp"
+                        android:layout_marginEnd="8dp"
+                        android:layout_marginBottom="4dp"
+                        android:accessibilityLiveRegion="polite" />
+                </LinearLayout>
+            </com.google.android.material.card.MaterialCardView>
 
             <com.oliver.loqin.ui.widgets.ListGroupLayout
-                android:id="@+id/groupRoutineModes"
-                style="@style/LoqIn.ListGroup" />
+                android:id="@+id/groupRoutineEndSteps"
+                style="@style/LoqIn.ListGroup"
+                android:visibility="gone" />
 
+            <!-- Options -->
             <TextView
-                android:id="@+id/tvRoutineEnds"
-                style="@style/LoqIn.RowSummary"
+                style="@style/LoqIn.SectionHeader"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:paddingStart="16dp"
-                android:paddingEnd="16dp" />
+                android:accessibilityHeading="true"
+                android:text="@string/routine_options_header" />
+
+            <com.oliver.loqin.ui.widgets.ListGroupLayout
+                android:id="@+id/groupRoutineOptions"
+                style="@style/LoqIn.ListGroup" />
+
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 

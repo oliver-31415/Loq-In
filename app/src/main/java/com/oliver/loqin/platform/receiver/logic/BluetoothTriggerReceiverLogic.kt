@@ -60,15 +60,14 @@ object BluetoothTriggerReceiverLogic {
             .asSequence()
             .filter { it.enabled }
             .firstOrNull { schedule ->
-                val configuredAddress = normalizeAddress(schedule.btDeviceAddress)
-                val configuredName = schedule.btDeviceName?.trim().orEmpty()
-                val configuredNameAsAddress = normalizeAddress(configuredName)
-
-                when {
-                    configuredAddress.isNotEmpty() && address.isNotEmpty() -> configuredAddress == address
-                    configuredNameAsAddress.isNotEmpty() && address.isNotEmpty() -> configuredNameAsAddress == address
-                    configuredName.isNotEmpty() && name.isNotEmpty() -> configuredName.equals(name, ignoreCase = true)
-                    else -> false
+                if (schedule.routine && schedule.routineSpec != null) {
+                    schedule.routineSpec.conditions
+                        .filterIsInstance<com.oliver.loqin.data.prefs.RoutineCondition.Bluetooth>()
+                        .any { cond ->
+                            matchesSingle(cond.deviceName, cond.deviceAddress, name, address)
+                        }
+                } else {
+                    matchesSingle(schedule.btDeviceName, schedule.btDeviceAddress, name, address)
                 }
             }
             ?: return null
@@ -76,8 +75,25 @@ object BluetoothTriggerReceiverLogic {
         return Match(scheduleId = s.id, profile = s.profile)
     }
 
+    private fun matchesSingle(
+        configuredName: String?,
+        configuredAddress: String?,
+        currentName: String,
+        currentAddress: String,
+    ): Boolean {
+        val cfgAddr = normalizeAddress(configuredAddress)
+        val cfgName = configuredName?.trim().orEmpty()
+        val cfgNameAsAddr = normalizeAddress(cfgName)
+        return when {
+            cfgAddr.isNotEmpty() && currentAddress.isNotEmpty() -> cfgAddr == currentAddress
+            cfgNameAsAddr.isNotEmpty() && currentAddress.isNotEmpty() -> cfgNameAsAddr == currentAddress
+            cfgName.isNotEmpty() && currentName.isNotEmpty() -> cfgName.equals(currentName, ignoreCase = true)
+            else -> false
+        }
+    }
+
     fun hasActiveBluetoothSchedules(schedules: List<ScheduleStore.Schedule>): Boolean =
-        schedules.any { it.enabled && (!it.btDeviceName.isNullOrBlank() || !it.btDeviceAddress.isNullOrBlank()) }
+        schedules.any { it.enabled && it.hasBtCondition() }
 
     private fun normalizeAddress(value: String?): String =
         value

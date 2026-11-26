@@ -112,6 +112,37 @@ object PhoneModeStore {
         prefs(ctx).edit { putString(KEY_ACTIVE_MODES, PhoneMode.toJson(modes).toString()) }
     }
 
+    // Per-routine phone modes explicitly switched on by routine SetPhoneMode steps.
+    private const val KEY_ROUTINE_MODES_PREFIX = "routine_modes_"
+
+    fun getRoutineModes(ctx: Context, scheduleId: Int): Set<PhoneMode> =
+        runCatching {
+            PhoneMode.fromJson(JSONArray(prefs(ctx).getString(KEY_ROUTINE_MODES_PREFIX + scheduleId, "[]")))
+        }.getOrDefault(emptySet())
+
+    fun setRoutineModes(ctx: Context, scheduleId: Int, modes: Set<PhoneMode>) {
+        prefs(ctx).edit {
+            if (modes.isEmpty()) remove(KEY_ROUTINE_MODES_PREFIX + scheduleId)
+            else putString(KEY_ROUTINE_MODES_PREFIX + scheduleId, PhoneMode.toJson(modes).toString())
+        }
+    }
+
+    fun clearRoutineModes(ctx: Context, scheduleId: Int) {
+        prefs(ctx).edit { remove(KEY_ROUTINE_MODES_PREFIX + scheduleId) }
+    }
+
+    fun getAllRoutineModes(ctx: Context): Map<Int, Set<PhoneMode>> {
+        val out = LinkedHashMap<Int, Set<PhoneMode>>()
+        for ((k, v) in prefs(ctx).all) {
+            if (!k.startsWith(KEY_ROUTINE_MODES_PREFIX)) continue
+            val id = k.removePrefix(KEY_ROUTINE_MODES_PREFIX).toIntOrNull() ?: continue
+            val raw = v as? String ?: continue
+            val modes = runCatching { PhoneMode.fromJson(JSONArray(raw)) }.getOrDefault(emptySet())
+            if (modes.isNotEmpty()) out[id] = modes
+        }
+        return out
+    }
+
     /**
      * Rate limit for turning a mode back on after it was switched off from outside Loq In, so a
      * device that keeps refusing never turns into a tight loop. Returns false once the budget for

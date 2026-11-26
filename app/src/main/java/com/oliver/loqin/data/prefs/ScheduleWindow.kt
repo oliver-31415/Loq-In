@@ -80,6 +80,41 @@ object ScheduleWindow {
         return end
     }
 
+    /** Whether a weekly time window covers [now] (used by routines with multiple time windows). */
+    fun coversWindow(daysMask: Int, startMinutes: Int, endMinutes: Int, now: Calendar): Boolean {
+        val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        val isAllDay = startMinutes == 0 && endMinutes >= LAST_MINUTE
+        fun dayApplies(cal: Calendar): Boolean =
+            daysMask and ScheduleStore.Days.fromCalendarDay(cal.get(Calendar.DAY_OF_WEEK)) != 0
+        return when {
+            isAllDay -> dayApplies(now)
+            endMinutes == startMinutes -> false
+            endMinutes > startMinutes -> minute in startMinutes until endMinutes && dayApplies(now)
+            minute >= startMinutes -> dayApplies(now)
+            minute < endMinutes -> dayApplies(dayBefore(now))
+            else -> false
+        }
+    }
+
+    /** End of a weekly window starting on [day] (next morning for overnight, next midnight for all-day). */
+    fun endOfWindow(startMinutes: Int, endMinutes: Int, day: Calendar): Calendar {
+        val end = (day.clone() as Calendar).apply {
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val isAllDay = startMinutes == 0 && endMinutes >= LAST_MINUTE
+        if (isAllDay) {
+            end.set(Calendar.HOUR_OF_DAY, 0)
+            end.set(Calendar.MINUTE, 0)
+            end.add(Calendar.DAY_OF_YEAR, 1)
+            return end
+        }
+        end.set(Calendar.HOUR_OF_DAY, endMinutes / 60)
+        end.set(Calendar.MINUTE, endMinutes % 60)
+        if (endMinutes < startMinutes) end.add(Calendar.DAY_OF_YEAR, 1)
+        return end
+    }
+
     fun ymd(day: Calendar): Int =
         day.get(Calendar.YEAR) * 10000 + (day.get(Calendar.MONTH) + 1) * 100 + day.get(Calendar.DAY_OF_MONTH)
 

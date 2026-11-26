@@ -621,6 +621,18 @@
             </intent-filter>
         </receiver>
 
+        <!-- Power/battery receiver for charging and battery-level routine conditions -->
+        <receiver
+            android:name=".platform.receiver.system.PowerBatteryReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+                <action android:name="android.intent.action.BATTERY_LOW" />
+                <action android:name="android.intent.action.BATTERY_OKAY" />
+            </intent-filter>
+        </receiver>
+
         <!-- Exact-alarm permission receiver to reschedule alarms after grant changes -->
         <receiver
             android:name=".platform.receiver.system.ExactAlarmPermissionReceiver"

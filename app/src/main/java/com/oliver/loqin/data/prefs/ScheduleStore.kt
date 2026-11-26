@@ -34,6 +34,7 @@ object ScheduleStore {
     private const val KEY_HAS_WIFI_SCHEDULES = "has_enabled_wifi_schedules"
     private const val KEY_HAS_BT_SCHEDULES = "has_enabled_bt_schedules"
     private const val KEY_HAS_LOCATION_SCHEDULES = "has_enabled_location_schedules"
+    private const val KEY_HAS_POWER_ROUTINES = "has_enabled_power_routines"
 
     private val cacheLock = Any()
     @Volatile private var cachedJson: String? = null
@@ -116,14 +117,46 @@ object ScheduleStore {
         // window fields cover every minute of every day.
         val routineTime: Boolean = false,
         // The place condition is "away from" rather than "at".
-        val placeAway: Boolean = false
+        val placeAway: Boolean = false,
+        // v2 routine definition (multi-condition with negation, ordered steps incl. Wait/DoNothing,
+        // end mode, cooldown). Null on legacy v1 routines; see RoutineLogic.effectiveSpec().
+        val routineSpec: RoutineSpec? = null,
     ) {
         fun isLocationSchedule(): Boolean =
-            locationLat != null && locationLng != null && locationTrigger != null
+            if (routine && routineSpec != null) {
+                RoutineLogic.hasPlaceCondition(routineSpec)
+            } else {
+                locationLat != null && locationLng != null && locationTrigger != null
+            }
 
-        fun hasWifiCondition(): Boolean = !wifiSsid.isNullOrBlank()
+        fun hasWifiCondition(): Boolean =
+            if (routine && routineSpec != null) {
+                RoutineLogic.hasWifiCondition(routineSpec)
+            } else {
+                !wifiSsid.isNullOrBlank()
+            }
 
-        fun hasBtCondition(): Boolean = !btDeviceName.isNullOrBlank() || !btDeviceAddress.isNullOrBlank()
+        fun hasBtCondition(): Boolean =
+            if (routine && routineSpec != null) {
+                RoutineLogic.hasBluetoothCondition(routineSpec)
+            } else {
+                !btDeviceName.isNullOrBlank() || !btDeviceAddress.isNullOrBlank()
+            }
+
+        fun hasTimeCondition(): Boolean =
+            if (routine) {
+                routineSpec?.let { RoutineLogic.hasTimeCondition(it) } ?: routineTime
+            } else {
+                !isLocationSchedule()
+            }
+
+        fun hasPowerOrBatteryCondition(): Boolean =
+            routine && routineSpec != null && RoutineLogic.hasPowerOrBatteryCondition(routineSpec)
+
+        fun referencedProfiles(): Set<String> = buildSet {
+            if (profile.isNotBlank()) add(profile)
+            if (routine && routineSpec != null) addAll(RoutineLogic.referencedProfiles(routineSpec))
+        }
     }
 
     /** Priority order: lower [Schedule.priority] first, stable by id. */
@@ -173,16 +206,49 @@ object ScheduleStore {
     fun onProfileRenamed(ctx: Context, oldProfile: String, newProfile: String) {
         if (oldProfile.isBlank() || oldProfile == newProfile) return
         val all = getAll(ctx)
-        if (all.none { it.profile == oldProfile }) return
-        saveAll(ctx, all.map { if (it.profile == oldProfile) it.copy(profile = newProfile) else it })
+        if (all.none { oldProfile in it.referencedProfiles() }) return
+        saveAll(
+            ctx,
+            all.map { s ->
+                val updatedSpec = s.routineSpec?.let { RoutineLogic.renameProfile(it, oldProfile, newProfile) }
+                val updatedProfile = if (s.profile == oldProfile) newProfile else s.profile
+                if (updatedProfile == s.profile && updatedSpec == s.routineSpec) s
+                else s.copy(profile = updatedProfile, routineSpec = updatedSpec)
+            }
+        )
     }
 
     /** Removes schedules that belonged to a deleted profile so they can never fire again. */
     fun onProfileRemoved(ctx: Context, profile: String) {
         if (profile.isBlank()) return
         val all = getAll(ctx)
-        if (all.none { it.profile == profile }) return
-        saveAll(ctx, all.filterNot { it.profile == profile })
+        if (all.none { profile in it.referencedProfiles() }) return
+        val updated = all.mapNotNull { s ->
+            if (s.routine && s.routineSpec != null) {
+                val cleanStart = s.routineSpec.startSteps.filterNot { step ->
+                    (step is RoutineStep.SwitchProfile && step.profile == profile) ||
+                        (step is RoutineStep.SetProtection && step.profile == profile)
+                }
+                val cleanEnd = s.routineSpec.endSteps.filterNot { step ->
+                    (step is RoutineStep.SwitchProfile && step.profile == profile) ||
+                        (step is RoutineStep.SetProtection && step.profile == profile)
+                }
+                if (cleanStart.isEmpty()) {
+                    null
+                } else {
+                    val newSpec = s.routineSpec.copy(startSteps = cleanStart, endSteps = cleanEnd)
+                    val newTopProfile = if (s.profile == profile) {
+                        RoutineLogic.referencedProfiles(newSpec).firstOrNull().orEmpty()
+                    } else {
+                        s.profile
+                    }
+                    s.copy(profile = newTopProfile, routineSpec = newSpec)
+                }
+            } else {
+                if (s.profile == profile) null else s
+            }
+        }
+        saveAll(ctx, updated)
     }
 
     fun getAll(context: Context): List<Schedule> {
@@ -211,6 +277,9 @@ object ScheduleStore {
                     ?.let(LocationTrigger::valueOf)
             }.getOrNull()
 
+            val isRoutine = o.optBoolean("routine", false)
+            val routineSpec = if (isRoutine) RoutineSpecJson.fromJson(o.optJSONObject("routineSpec")) else null
+
             out += Schedule(
                 id = o.optInt("id"),
                 enabled = o.optBoolean("enabled", true),
@@ -236,10 +305,11 @@ object ScheduleStore {
                 // Legacy installs have no "priority" key: keep storage order as priority order.
                 priority = if (o.has("priority")) o.optInt("priority", i) else i,
                 phoneModes = PhoneMode.fromJson(o.optJSONArray("phoneModes")),
-                routine = o.optBoolean("routine", false),
+                routine = isRoutine,
                 matchAny = o.optBoolean("matchAny", false),
                 routineTime = o.optBoolean("routineTime", false),
-                placeAway = o.optBoolean("placeAway", false)
+                placeAway = o.optBoolean("placeAway", false),
+                routineSpec = routineSpec,
             )
         }
 
@@ -256,7 +326,7 @@ object ScheduleStore {
         if (sp.contains(KEY_HAS_WIFI_SCHEDULES)) {
             return sp.getBoolean(KEY_HAS_WIFI_SCHEDULES, false)
         }
-        val has = getAll(context).any { it.enabled && !it.wifiSsid.isNullOrBlank() }
+        val has = getAll(context).any { it.enabled && it.hasWifiCondition() }
         sp.edit { putBoolean(KEY_HAS_WIFI_SCHEDULES, has) }
         return has
     }
@@ -266,7 +336,7 @@ object ScheduleStore {
         if (sp.contains(KEY_HAS_BT_SCHEDULES)) {
             return sp.getBoolean(KEY_HAS_BT_SCHEDULES, false)
         }
-        val has = getAll(context).any { it.enabled && (!it.btDeviceName.isNullOrBlank() || !it.btDeviceAddress.isNullOrBlank()) }
+        val has = getAll(context).any { it.enabled && it.hasBtCondition() }
         sp.edit { putBoolean(KEY_HAS_BT_SCHEDULES, has) }
         return has
     }
@@ -278,6 +348,16 @@ object ScheduleStore {
         }
         val has = getAll(context).any { it.enabled && it.isLocationSchedule() }
         sp.edit { putBoolean(KEY_HAS_LOCATION_SCHEDULES, has) }
+        return has
+    }
+
+    fun hasEnabledPowerOrBatteryRoutines(context: Context): Boolean {
+        val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (sp.contains(KEY_HAS_POWER_ROUTINES)) {
+            return sp.getBoolean(KEY_HAS_POWER_ROUTINES, false)
+        }
+        val has = getAll(context).any { it.enabled && it.hasPowerOrBatteryCondition() }
+        sp.edit { putBoolean(KEY_HAS_POWER_ROUTINES, has) }
         return has
     }
 
@@ -313,21 +393,26 @@ object ScheduleStore {
                 o.put("matchAny", s.matchAny)
                 o.put("routineTime", s.routineTime)
                 o.put("placeAway", s.placeAway)
+                if (s.routineSpec != null) {
+                    o.put("routineSpec", RoutineSpecJson.toJson(s.routineSpec))
+                }
             }
             arr.put(o)
         }
 
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val json = arr.toString()
-        val hasWifi = list.any { it.enabled && !it.wifiSsid.isNullOrBlank() }
-        val hasBt = list.any { it.enabled && (!it.btDeviceName.isNullOrBlank() || !it.btDeviceAddress.isNullOrBlank()) }
+        val hasWifi = list.any { it.enabled && it.hasWifiCondition() }
+        val hasBt = list.any { it.enabled && it.hasBtCondition() }
         val hasLocation = list.any { it.enabled && it.isLocationSchedule() }
+        val hasPower = list.any { it.enabled && it.hasPowerOrBatteryCondition() }
 
         sp.edit {
             putString(KEY_SCHEDULES, json)
             putBoolean(KEY_HAS_WIFI_SCHEDULES, hasWifi)
             putBoolean(KEY_HAS_BT_SCHEDULES, hasBt)
             putBoolean(KEY_HAS_LOCATION_SCHEDULES, hasLocation)
+            putBoolean(KEY_HAS_POWER_ROUTINES, hasPower)
         }
 
         synchronized(cacheLock) {

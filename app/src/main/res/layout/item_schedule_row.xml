@@ -70,6 +70,17 @@
             android:ellipsize="end"
             android:maxLines="2" />
 
+        <TextView
+            android:id="@+id/scheduleMeta"
+            style="@style/LoqIn.RowSummary"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
         <com.oliver.loqin.feature.schedule.ScheduleTimelineView
             android:id="@+id/scheduleTimeline"
             android:layout_width="match_parent"

@@ -128,6 +128,7 @@ object ClockShiftGuard {
         }
         if (delta != 0L) {
             runCatching { ProtectionChangeGate.shiftPending(ctx, delta) }
+            runCatching { ScheduleRuntimeStore.shiftRoutineWaitDeadlines(ctx, delta) }
             runCatching {
                 DiagnosticsTimelineStore.record(
                     ctx, "Protection", "Clock changed",

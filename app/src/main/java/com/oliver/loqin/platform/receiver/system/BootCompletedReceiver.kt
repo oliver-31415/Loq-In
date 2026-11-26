@@ -51,6 +51,7 @@ class BootCompletedReceiver : BroadcastReceiver() {
         runCatching { WifiTriggerMonitor.ensureStarted(ctx) }
         runCatching { BluetoothTriggerMonitor.ensureStarted(ctx) }
         runCatching { LocationTriggerMonitor.ensureStarted(ctx) }
+        runCatching { PowerBatteryMonitor.ensureStarted(ctx) }
 
         // Ensure prefs/runtime initialized
         SwitchModeStore.ensureInit(ctx)

@@ -93,6 +93,7 @@ import com.oliver.loqin.data.prefs.ScheduleRuntimeStore
 import com.oliver.loqin.data.prefs.ScheduleStore
 import com.oliver.loqin.data.prefs.ScheduleWindow
 import com.oliver.loqin.data.prefs.PhoneMode
+import com.oliver.loqin.data.prefs.PhoneModeStore
 import com.oliver.loqin.platform.phonemode.PhoneModeController
 import com.oliver.loqin.data.prefs.ScheduleStore.Days
 import com.oliver.loqin.data.prefs.SwitchModeStore
@@ -100,6 +101,7 @@ import com.oliver.loqin.feature.settings.PermissionsActivity
 import com.oliver.loqin.feature.settings.ToggleOptionsActivity
 import com.oliver.loqin.platform.receiver.location.LocationTriggerMonitor
 import com.oliver.loqin.platform.receiver.schedule.ScheduleReceiver
+import com.oliver.loqin.platform.receiver.system.PowerBatteryMonitor
 import com.oliver.loqin.theme.AccentColor
 import com.oliver.loqin.theme.CustomAccentApplier
 import com.oliver.loqin.ui.EdgeToEdgeUtils
@@ -225,6 +227,11 @@ class SchedulesActivity : AppCompatActivity() {
 
     private fun matchesTargetProfile(schedule: ScheduleStore.Schedule): Boolean {
         val target = targetProfile ?: return true
+        if (schedule.routine) {
+            val refs = schedule.referencedProfiles()
+            if (refs.isEmpty()) return true
+            return refs.any { it.equals(target, ignoreCase = true) }
+        }
         val schedProf = schedule.profile.trim()
         val effectiveProfile = if (schedProf.isBlank()) {
             ProfileStore.getCurrent(this) ?: "Default"
@@ -439,7 +446,13 @@ class SchedulesActivity : AppCompatActivity() {
                         if (it.id == schedule.id) it.copy(enabled = enabled) else it
                     }
                     ScheduleStore.saveAll(this, list)
+                    if (schedule.routine && !enabled) {
+                        ScheduleRuntimeStore.clearRoutineExecState(this, schedule.id)
+                        PhoneModeStore.clearRoutineModes(this, schedule.id)
+                        runCatching { PhoneModeController.sync(this) }
+                    }
                     LocationTriggerMonitor.syncAsync(this)
+                    PowerBatteryMonitor.syncAsync(this)
                     reapplySchedulesNow(schedule.id)
                     SchedulePlanner.updateNextAlarm(this)
                     SchedulePlanner.notifyNextChanged(this)
@@ -658,9 +671,20 @@ class SchedulesActivity : AppCompatActivity() {
         if (ids.isEmpty()) {
             return
         }
-        val remaining = ScheduleStore.getAll(this).filterNot { it.id in ids }
+        val current = ScheduleStore.getAll(this)
+        val deletedRoutines = current.filter { it.id in ids && it.routine }
+        val remaining = current.filterNot { it.id in ids }
         ScheduleStore.saveAll(this, remaining)
+        for (r in deletedRoutines) {
+            ScheduleRuntimeStore.clearRoutineExecState(this, r.id)
+            ScheduleRuntimeStore.clearAllPlaceStates(this, r.id)
+            PhoneModeStore.clearRoutineModes(this, r.id)
+        }
+        if (deletedRoutines.isNotEmpty()) {
+            runCatching { PhoneModeController.sync(this) }
+        }
         LocationTriggerMonitor.syncAsync(this)
+        PowerBatteryMonitor.syncAsync(this)
         SchedulePlanner.updateNextAlarm(this)
         SchedulePlanner.notifyNextChanged(this)
         // A deleted schedule that is running now (say, one that turned Loq In off for a window)
@@ -673,6 +697,31 @@ class SchedulesActivity : AppCompatActivity() {
                 }
             )
         }
+    }
+
+    private var runtimePrefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    override fun onStart() {
+        super.onStart()
+        val sp = getSharedPreferences("loqin_schedule_runtime", MODE_PRIVATE)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key != null && (key.startsWith("routine_exec_") || key == "active_range_schedule_id")) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) refreshList()
+                }
+            }
+        }
+        runtimePrefsListener = listener
+        sp.registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    override fun onStop() {
+        runtimePrefsListener?.let { listener ->
+            getSharedPreferences("loqin_schedule_runtime", MODE_PRIVATE)
+                .unregisterOnSharedPreferenceChangeListener(listener)
+        }
+        runtimePrefsListener = null
+        super.onStop()
     }
 
     private fun rootContentView(): View? {
@@ -1055,7 +1104,7 @@ class SchedulesActivity : AppCompatActivity() {
         )
         val priorityChanged = (adapter.itemCount > 1) != (sorted.size > 1)
         adapter.submitList(sorted) {
-            if (readOnlyChanged || priorityChanged) {
+            if (readOnlyChanged || priorityChanged || sorted.any { it.routine }) {
                 adapter.notifyItemRangeChanged(0, adapter.itemCount)
             }
         }
@@ -4152,6 +4201,7 @@ private class ScheduleViewHolder(
     private val title: TextView = itemView.findViewById(R.id.scheduleTitle)
     private val active: TextView = itemView.findViewById(R.id.scheduleActive)
     private val sub: TextView = itemView.findViewById(R.id.scheduleSub)
+    private val meta: TextView = itemView.findViewById(R.id.scheduleMeta)
     private val timeline: ScheduleTimelineView = itemView.findViewById(R.id.scheduleTimeline)
     private val switch: MaterialSwitch = itemView.findViewById(R.id.scheduleSwitch)
     private val handle: ImageView = itemView.findViewById(R.id.scheduleHandle)
@@ -4376,20 +4426,14 @@ private class ScheduleViewHolder(
         if (!s.enabled) subtitleParts.add(0, ctx.getString(R.string.state_off))
         else if (timeOnly && !today) subtitleParts += ctx.getString(R.string.schedules_row_not_today)
 
+        val routineExec = if (s.routine) ScheduleRuntimeStore.getRoutineExecState(ctx, s.id) else null
         if (s.routine) {
-            // A routine names its conditions instead of one trigger.
+            // A routine names its conditions and ordered steps instead of a single trigger.
             icon.setImageResource(R.drawable.layers_24)
             subtitleParts.clear()
             if (!s.enabled) subtitleParts += ctx.getString(R.string.state_off)
-            subtitleParts += RoutineText.summary(ctx, s)
-            if (s.action != ScheduleStore.Action.ENABLE_AND_DISABLE) subtitleParts += actionLabel
-            if (activeTargetProfile == null && s.profile.isNotBlank()) subtitleParts += s.profile
-            if (rowModes.isNotEmpty() && PhoneModeController.actionCanOwnModes(s.action)) {
-                val first = ctx.getString(phoneModeLabelRes(rowModes.first()))
-                subtitleParts += if (rowModes.size == 1) first else {
-                    ctx.getString(R.string.phone_modes_row_more_fmt, first, rowModes.size - 1)
-                }
-            }
+            RoutineText.summary(ctx, s).takeIf { it.isNotBlank() }?.let { subtitleParts += it }
+            RoutineText.actionSummary(ctx, s).takeIf { it.isNotBlank() }?.let { subtitleParts += it }
         }
         val shownTitle = if (s.routine && !hasExplicitTitle) ctx.getString(R.string.routine_type) else displayTitle
         title.text = shownTitle
@@ -4400,7 +4444,21 @@ private class ScheduleViewHolder(
         sub.text = subtitleParts.joinToString(" · ")
         sub.isVisible = subtitleParts.isNotEmpty()
 
-        val isActive = s.enabled && activeScheduleId() == s.id
+        val metaText = when {
+            routineExec == null -> null
+            routineExec.isWaiting && routineExec.waitUntilMs > 0L ->
+                RoutineText.waitingUntil(ctx, routineExec.waitUntilMs)
+            routineExec.lastRunMs > 0L ->
+                RoutineText.lastRan(ctx, routineExec.lastRunMs)
+            else -> null
+        }
+        meta.text = metaText.orEmpty()
+        meta.isVisible = !metaText.isNullOrBlank()
+
+        val isActive = s.enabled && (
+            activeScheduleId() == s.id ||
+                (routineExec != null && (routineExec.active || routineExec.isWaiting))
+            )
         active.isVisible = isActive
         if (isActive) {
             val fill = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(strong, 0x2E), surface)
@@ -4431,6 +4489,7 @@ private class ScheduleViewHolder(
             shownTitle,
             if (isActive) ctx.getString(R.string.schedules_row_active) else null,
             sub.text.takeIf { sub.isVisible },
+            meta.text.takeIf { meta.isVisible },
         ).joinToString(", ")
     }
 }

@@ -37,6 +37,7 @@ import com.oliver.loqin.data.prefs.AppLogStore
 import com.oliver.loqin.data.prefs.EmergencyBypassStore
 import com.oliver.loqin.data.prefs.PhoneMode
 import com.oliver.loqin.data.prefs.PhoneModeStore
+import com.oliver.loqin.data.prefs.RoutineLogic
 import com.oliver.loqin.data.prefs.ScheduleInsights
 import com.oliver.loqin.data.prefs.ScheduleRuntimeStore
 import com.oliver.loqin.data.prefs.ScheduleStore
@@ -73,9 +74,20 @@ object PhoneModeController {
         Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    /** Whether any schedule asks for phone modes, so the UI can warn when access is missing. */
-    fun isInUse(ctx: Context): Boolean =
-        ScheduleStore.getAll(ctx).any { it.enabled && it.phoneModes.any(PhoneMode::isSupported) }
+    /** Whether any schedule or routine asks for phone modes, so the UI can warn when access is missing. */
+    fun isInUse(ctx: Context): Boolean {
+        val all = ScheduleStore.getAll(ctx)
+        if (all.any { s ->
+                s.enabled && (
+                    s.phoneModes.any(PhoneMode::isSupported) ||
+                        (s.routine && s.routineSpec != null && RoutineLogic.hasPhoneModeStep(s.routineSpec))
+                    )
+            }
+        ) {
+            return true
+        }
+        return PhoneModeStore.getAllRoutineModes(ctx).values.any { set -> set.any(PhoneMode::isSupported) }
+    }
 
     /** Phone modes are only offered on schedules that turn protection on. */
     fun actionCanOwnModes(action: ScheduleStore.Action): Boolean = when (action) {
@@ -113,56 +125,102 @@ object PhoneModeController {
         }
     }
 
+    /** Applies an explicit [RoutineStep.SetPhoneMode] step for [scheduleId]. Returns true if changed. */
+    fun applyRoutineModeStep(ctx: Context, scheduleId: Int, mode: PhoneMode, turnOn: Boolean): Boolean {
+        val current = PhoneModeStore.getRoutineModes(ctx, scheduleId)
+        val updated = if (turnOn) current + mode else current - mode
+        var changed = updated != current
+        if (changed) {
+            PhoneModeStore.setRoutineModes(ctx, scheduleId, updated)
+        }
+        if (!turnOn) {
+            // Also remove from any other routine that had this mode active so "Phone mode off" really turns it off.
+            for ((otherId, otherModes) in PhoneModeStore.getAllRoutineModes(ctx)) {
+                if (otherId != scheduleId && mode in otherModes) {
+                    PhoneModeStore.setRoutineModes(ctx, otherId, otherModes - mode)
+                    changed = true
+                }
+            }
+        }
+        return changed
+    }
+
     private data class Desired(val schedule: ScheduleStore.Schedule, val modes: Set<PhoneMode>)
 
     private fun isTimeWindow(s: ScheduleStore.Schedule): Boolean =
         !s.routine &&
-        s.action == ScheduleStore.Action.ENABLE_AND_DISABLE &&
-            s.wifiSsid.isNullOrBlank() &&
-            s.btDeviceName.isNullOrBlank() &&
-            s.btDeviceAddress.isNullOrBlank() &&
+            s.action == ScheduleStore.Action.ENABLE_AND_DISABLE &&
+            !s.hasWifiCondition() &&
+            !s.hasBtCondition() &&
             !s.isLocationSchedule()
 
     private fun desired(ctx: Context): Desired? {
-        // Turning protection off (with the user's unlock method) is what ends the modes early.
+        val all = ScheduleStore.getAll(ctx)
+        val byId = all.associateBy { it.id }
+
+        // 1. Standard schedule-owned modes (require protection to be on).
+        var scheduleOwner: ScheduleStore.Schedule? = null
+        val combinedModes = LinkedHashSet<PhoneMode>()
         if (!SwitchModeStore.isBaseEnabled(ctx)) {
             PhoneModeStore.clearOwner(ctx)
-            return null
+        } else {
+            val now = Calendar.getInstance()
+            var ownerId = PhoneModeStore.getOwnerScheduleId(ctx)
+            if (ownerId < 0) {
+                // Protection turned back on by hand inside a window: that window's modes apply again.
+                val window = ScheduleStore.sortedByPriority(all).firstOrNull {
+                    it.enabled && isTimeWindow(it) && it.phoneModes.any(PhoneMode::isSupported) &&
+                        ScheduleWindow.covers(it, now)
+                }
+                if (window != null) {
+                    PhoneModeStore.setOwnerScheduleId(ctx, window.id)
+                    ownerId = window.id
+                }
+            }
+            val s = all.firstOrNull { it.id == ownerId && it.enabled }
+            val modes = s?.phoneModes?.filterTo(LinkedHashSet()) { it.isSupported() }.orEmpty()
+            val expired = s == null || modes.isEmpty() ||
+                (isTimeWindow(s) && !ScheduleWindow.covers(s, now)) ||
+                (s.routine && !ScheduleRuntimeStore.isRoutineMatching(ctx, s.id))
+            if (expired) {
+                PhoneModeStore.clearOwner(ctx)
+            } else {
+                scheduleOwner = s
+                combinedModes += modes
+            }
         }
-        val all = ScheduleStore.getAll(ctx)
-        val now = Calendar.getInstance()
-        var ownerId = PhoneModeStore.getOwnerScheduleId(ctx)
-        if (ownerId < 0) {
-            // Protection turned back on by hand inside a window: that window's modes apply again.
-            val window = ScheduleStore.sortedByPriority(all).firstOrNull {
-                it.enabled && isTimeWindow(it) && it.phoneModes.any(PhoneMode::isSupported) &&
-                    ScheduleWindow.covers(it, now)
-            } ?: return null
-            PhoneModeStore.setOwnerScheduleId(ctx, window.id)
-            ownerId = window.id
+
+        // 2. Explicit routine step phone modes (can run after Wait, or independently, or stay on with DoNothing).
+        val routineModesMap = PhoneModeStore.getAllRoutineModes(ctx)
+        var routineOwner: ScheduleStore.Schedule? = null
+        for (s in ScheduleStore.sortedByPriority(all)) {
+            val rModes = routineModesMap[s.id] ?: continue
+            val supported = rModes.filterTo(LinkedHashSet()) { it.isSupported() }
+            if (supported.isEmpty()) {
+                PhoneModeStore.clearRoutineModes(ctx, s.id)
+                continue
+            }
+            if (routineOwner == null) routineOwner = s
+            combinedModes += supported
         }
-        val s = all.firstOrNull { it.id == ownerId && it.enabled }
-        val modes = s?.phoneModes?.filterTo(LinkedHashSet()) { it.isSupported() }.orEmpty()
-        if (s == null || modes.isEmpty()) {
-            PhoneModeStore.clearOwner(ctx)
-            return null
+        // Clean up orphaned routine mode entries for deleted routines.
+        for (id in routineModesMap.keys) {
+            if (id !in byId) {
+                PhoneModeStore.clearRoutineModes(ctx, id)
+            }
         }
-        // A time window ends its modes at its end time even when an NFC lock keeps protection on,
-        // and a routine ends them once its conditions stop matching.
-        if ((isTimeWindow(s) && !ScheduleWindow.covers(s, now)) ||
-            (s.routine && !ScheduleRuntimeStore.isRoutineMatching(ctx, s.id))
-        ) {
-            PhoneModeStore.clearOwner(ctx)
-            return null
-        }
+
+        val owner = scheduleOwner ?: routineOwner ?: return null
+        if (combinedModes.isEmpty()) return null
+
         if (EmergencyBypassStore.isActive(ctx)) {
             scheduleRecheck(ctx, System.currentTimeMillis() + EmergencyBypassStore.getRemainingMillis(ctx) + 1_000L)
             return null
         }
         // Before Android 15 a mode can only be Do Not Disturb.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM && PhoneMode.DND !in modes) return null
-        return Desired(s, modes)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM && PhoneMode.DND !in combinedModes) return null
+        return Desired(owner, combinedModes)
     }
 
     /** Brings the system mode in line with what Loq In wants right now. Safe to call often. */

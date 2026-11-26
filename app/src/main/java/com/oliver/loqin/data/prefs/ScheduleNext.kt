@@ -42,12 +42,15 @@ object ScheduleNext {
         val schedules = ScheduleStore.getAll(context)
             .filter { it.enabled && include(it) }
             // A routine without a time condition has no clock boundary either.
-            .filterNot { it.routine && !it.routineTime }
+            .filterNot { it.routine && !it.hasTimeCondition() }
             .filterNot { schedule ->
-                // Wi-Fi / Bluetooth schedules that run all day have no clock boundary to show.
-                val isConnectionOnly = !schedule.wifiSsid.isNullOrBlank() ||
-                    !schedule.btDeviceName.isNullOrBlank() || !schedule.btDeviceAddress.isNullOrBlank()
-                isConnectionOnly && schedule.startMinutes == 0 && schedule.endMinutes >= 1439
+                if (schedule.routine) {
+                    false
+                } else {
+                    // Wi-Fi / Bluetooth schedules that run all day have no clock boundary to show.
+                    val isConnectionOnly = schedule.hasWifiCondition() || schedule.hasBtCondition()
+                    isConnectionOnly && schedule.startMinutes == 0 && schedule.endMinutes >= 1439
+                }
             }
         if (schedules.isEmpty()) return null
 
@@ -59,6 +62,32 @@ object ScheduleNext {
         }
 
         schedules.forEach { schedule ->
+            if (schedule.routine) {
+                val timeConds = RoutineLogic.effectiveSpec(schedule).conditions
+                    .filterIsInstance<RoutineCondition.Time>()
+                for (tc in timeConds) {
+                    if (tc.startMinutes == tc.endMinutes) continue
+                    for (offset in -1 until 14) {
+                        val day = Calendar.getInstance().apply {
+                            timeInMillis = nowMs
+                            add(Calendar.DAY_OF_YEAR, offset)
+                        }
+                        val bit = ScheduleStore.Days.fromCalendarDay(day.get(Calendar.DAY_OF_WEEK))
+                        if (tc.daysMask and bit == 0) continue
+                        val startMs = (day.clone() as Calendar).apply {
+                            set(Calendar.HOUR_OF_DAY, tc.startMinutes / 60)
+                            set(Calendar.MINUTE, tc.startMinutes % 60)
+                            set(Calendar.SECOND, 0)
+                            set(Calendar.MILLISECOND, 0)
+                        }.timeInMillis
+                        val endMs = ScheduleWindow.endOfWindow(tc.startMinutes, tc.endMinutes, day).timeInMillis
+                        consider(Boundary(startMs, isEnd = tc.negated, schedule = schedule))
+                        consider(Boundary(endMs, isEnd = !tc.negated, schedule = schedule))
+                    }
+                }
+                return@forEach
+            }
+
             val (range, dayMatches) = when (schedule.type) {
                 ScheduleStore.Type.WEEKLY -> (-1 until 14) to { day: Calendar ->
                     val bit = ScheduleStore.Days.fromCalendarDay(day.get(Calendar.DAY_OF_WEEK))
