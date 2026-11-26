@@ -23,6 +23,7 @@ import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
+import android.content.ComponentName
 import android.content.Intent
 import android.graphics.Path
 import android.graphics.Rect
@@ -2535,11 +2536,13 @@ class LoqInAccessibilityService : AccessibilityService() {
             surfaceBlockGuardUntil["$pkg|yt:shorts"] = now + YT_SHORTS_REENTRY_GUARD_MS
         }
 
+        val hasImmediateBack = !deferNavigationUntilAcknowledge && backCount > 0
         if (prePopupPhoneHome) {
             // Move the user to the phone launcher before showing the feedback popup.
             // This is intentionally only used for surfaces where the launcher should remain visible behind the popup.
             // YouTube Shorts no longer uses this path because the expected UX is YouTube Home behind the popup.
-            blockLaunchController.postHome(delayMs = 60L)
+            // When an immediate BACK was also queued (e.g. un-redirectable browser), let it land before moving Home.
+            blockLaunchController.postHome(delayMs = if (hasImmediateBack) 160L else 60L)
         }
 
         val isYouTubeShortsPopup =
@@ -2569,7 +2572,7 @@ class LoqInAccessibilityService : AccessibilityService() {
             // A second Home redirect after OK can restore Shorts again.
             prePopupYouTubeHome && isYouTubeShortsPopup -> 0L
             prePopupYouTubeHome -> 900L
-            prePopupPhoneHome -> 260L
+            prePopupPhoneHome -> if (hasImmediateBack) 320L else 260L
             deferNavigationUntilAcknowledge -> 0L
             pkg == PACKAGE_SNAPCHAT -> 320L
             else -> 30L
@@ -4167,12 +4170,15 @@ class LoqInAccessibilityService : AccessibilityService() {
         return samsungAndroid12 || bigme
     }
 
-    private fun tryRedirectBrowserToSafePage(pkg: String): Boolean {
-        val safeUris = listOf("about:blank", "about:home")
-        for (raw in safeUris) {
+    private fun tryRedirectBrowserToSafePage(pkg: String, preferFallback: Boolean = false): Boolean {
+        for (target in browserSafeRedirectTargets(pkg, preferFallback = preferFallback)) {
             val intent = runCatching {
-                Intent(Intent.ACTION_VIEW, raw.toUri()).apply {
-                    setPackage(pkg)
+                Intent(Intent.ACTION_VIEW, target.uri.toUri()).apply {
+                    if (target.componentClassName != null) {
+                        component = ComponentName(pkg, target.componentClassName)
+                    } else {
+                        setPackage(pkg)
+                    }
                     addFlags(
                         Intent.FLAG_ACTIVITY_NEW_TASK or
                             Intent.FLAG_ACTIVITY_SINGLE_TOP or
@@ -4187,6 +4193,12 @@ class LoqInAccessibilityService : AccessibilityService() {
             }.getOrDefault(false)
             if (ok) {
                 browserWebsiteState.resetAfterRedirect(pkg)
+                appendBlockingLog(
+                    category = "website_redirect",
+                    key = "web-redirect|$pkg|${target.uri}|${target.componentClassName ?: "implicit"}",
+                    message = "pkg=$pkg uri=${target.uri} component=${target.componentClassName ?: "implicit"} fallback=$preferFallback",
+                    throttleMs = 500L
+                )
                 return true
             }
         }
@@ -4211,6 +4223,13 @@ class LoqInAccessibilityService : AccessibilityService() {
         }
 
         val now = System.currentTimeMillis()
+        // A safe-page redirect (especially via Firefox's IntentReceiverActivity trampoline) takes
+        // a brief moment to switch tabs; ignore stale events from the outgoing page while it runs.
+        // Follow-up verification (enforceWebsiteBlockIfStillVisible) bypasses this grace.
+        if (browserWebsiteState.isRedirectingRecently(pkg, now)) {
+            browserWebsiteState.clearCurrentFor(pkg)
+            return
+        }
         if (eventLooksLikeBrowserAddressEditing(pkg, event)) {
             browserWebsiteState.noteAddressEditing(pkg, now)
         }
@@ -4451,21 +4470,17 @@ class LoqInAccessibilityService : AccessibilityService() {
             throttleMs = 1_500L
         )
         scheduleWebsiteBlockFollowUp(pkg, host, appLabel, title, msg, redirected)
-        // Browsers that cannot be redirected to a safe page (Firefox rejects about:blank) keep the
-        // blocked page in the tab, so a single BACK after acknowledgment can leave the user on it
-        // (e.g. when the tab has no back history or the toolbar is hidden and detection goes quiet).
-        // Move to the launcher while the block is shown instead, and do not bring the browser back
-        // on OK.
+        val actionPlan = resolveWebsiteBlockActionPlan(redirected)
         softBlockSurface(
             pkg,
             appLabel,
             title,
             msg,
-            backCount = 0,
-            deferNavigationUntilAcknowledge = false,
-            returnToPackageOnClose = redirected,
+            backCount = actionPlan.backCount,
+            deferNavigationUntilAcknowledge = actionPlan.deferNavigationUntilAcknowledge,
+            returnToPackageOnClose = actionPlan.returnToPackageOnClose,
             blockCategory = BlockCategoryCountStore.Category.WEBSITE,
-            prePopupPhoneHome = !redirected
+            prePopupPhoneHome = actionPlan.prePopupPhoneHome
         )
     }
 
@@ -4539,8 +4554,14 @@ class LoqInAccessibilityService : AccessibilityService() {
         if (EmergencyBypassStore.isActive(this)) {
             return
         }
+        if (browserWebsiteState.isRedirectingRecently(pkg)) {
+            return
+        }
         val root = currentRoot(null) ?: return
         if (!isRootFromPackage(root, pkg)) {
+            return
+        }
+        if (isBrowserAddressEditing(root, pkg, null)) {
             return
         }
 
@@ -4571,23 +4592,40 @@ class LoqInAccessibilityService : AccessibilityService() {
         val title = if (hardBlocked) getString(R.string.blocking_website_blocked_title) else getString(R.string.blocking_website_limit_reached_title)
         val msg = domainUsageLine(visibleHost, limitMin).ifBlank { getString(R.string.blocking_website_blocked_message_fmt, visibleHost) }
 
+        val redirected = tryRedirectBrowserToSafePage(pkg)
+        rememberBlockReason(
+            pkg = pkg,
+            label = appLabel,
+            profile = ProfileStore.getCurrent(this),
+            rule = if (hardBlocked) getString(R.string.block_reason_rule_website_rule) else getString(R.string.block_reason_rule_website_limit),
+            mode = if (allowWebsiteMode) {
+                getString(R.string.block_reason_mode_website_allow_not_allowed)
+            } else {
+                getString(R.string.block_reason_mode_website_block_selected)
+            },
+            source = getString(R.string.block_reason_source_website),
+            matched = visibleTarget,
+            result = getString(R.string.block_reason_result_blocked)
+        )
         appendBlockingLog(
             category = "website_followup",
             key = "web-firefox-shortcut-block|$pkg|$visibleHost",
-            message = "pkg=$pkg host=${sanitizeWebsiteSignal(visibleHost)} reason=firefox_home_shortcut hardBlocked=$hardBlocked limitReached=$limitReached",
+            message = "pkg=$pkg host=${sanitizeWebsiteSignal(visibleHost)} reason=firefox_home_shortcut hardBlocked=$hardBlocked limitReached=$limitReached redirected=$redirected",
             throttleMs = 1_000L
         )
 
-        val redirected = tryRedirectBrowserToSafePage(pkg)
         scheduleWebsiteBlockFollowUp(pkg, visibleHost, appLabel, title, msg, redirected)
+        val actionPlan = resolveWebsiteBlockActionPlan(redirected)
         softBlockSurface(
             pkg,
             appLabel,
             title,
             msg,
-            backCount = if (redirected) 0 else 1,
-            deferNavigationUntilAcknowledge = !redirected,
-            returnToPackageOnClose = true
+            backCount = actionPlan.backCount,
+            deferNavigationUntilAcknowledge = actionPlan.deferNavigationUntilAcknowledge,
+            returnToPackageOnClose = actionPlan.returnToPackageOnClose,
+            blockCategory = BlockCategoryCountStore.Category.WEBSITE,
+            prePopupPhoneHome = actionPlan.prePopupPhoneHome
         )
     }
 
@@ -4600,10 +4638,10 @@ class LoqInAccessibilityService : AccessibilityService() {
         redirected: Boolean
     ) {
         // The safe-page redirect is an intent to the browser; if the browser handles it after the
-        // block screen started, the browser lands on top and the block screen stays hidden behind
-        // it (seen on re-opening a blocked site). Bring it back in front once things settle.
-        // After the redirect follow-ups below (650 ms / 1.9 s), which can re-launch the browser.
-        for (delayMs in longArrayOf(1_000L, 2_200L, 3_400L)) {
+        // block screen started (including via Firefox's IntentReceiverActivity trampoline), the
+        // browser lands on top and the block screen stays hidden behind it (seen on re-opening a
+        // blocked site). Bring it back in front quickly and again after the follow-ups below.
+        for (delayMs in longArrayOf(350L, 1_000L, 2_200L, 3_400L)) {
             handler.postDelayed({
                 val root = currentRoot(null)
                 if (BlockerActivity.isAliveButHidden() && root != null && isRootFromPackage(root, pkg)) {
@@ -4674,7 +4712,7 @@ class LoqInAccessibilityService : AccessibilityService() {
             throttleMs = 1_000L
         )
 
-        val redirectedAgain = tryRedirectBrowserToSafePage(pkg)
+        val redirectedAgain = tryRedirectBrowserToSafePage(pkg, preferFallback = true)
         if (!redirectedAgain || finalAttempt) {
             // Last resort for browsers/OEMs that immediately restore the blocked tab after redirect.
             // First try one browser back step, then bounce Home on the final attempt so the blocked page cannot remain visible even if Chrome/Xiaomi restores the tab content.
@@ -4691,7 +4729,7 @@ class LoqInAccessibilityService : AccessibilityService() {
                     message,
                     backCount = 0,
                     deferNavigationUntilAcknowledge = false,
-                    returnToPackageOnClose = true,
+                    returnToPackageOnClose = false,
                     blockCategory = BlockCategoryCountStore.Category.WEBSITE
                 )
             }

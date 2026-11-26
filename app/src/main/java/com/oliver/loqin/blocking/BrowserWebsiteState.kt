@@ -30,6 +30,7 @@ internal class BrowserWebsiteState {
     private var confirmedPkg: String? = null
     private var confirmedDomain: String? = null
     private val addressEditGraceUntilByPkg = HashMap<String, Long>()
+    private val redirectGraceUntilByPkg = HashMap<String, Long>()
     private val pendingDomainByPkg = HashMap<String, String>()
     private val pendingDomainAtByPkg = HashMap<String, Long>()
 
@@ -115,6 +116,10 @@ internal class BrowserWebsiteState {
         addressEditGraceUntilByPkg[pkg] = now + ADDRESS_EDIT_GRACE_MS
     }
 
+    fun isRedirectingRecently(pkg: String, now: Long = System.currentTimeMillis()): Boolean {
+        return (redirectGraceUntilByPkg[pkg] ?: 0L) > now
+    }
+
     fun notePendingDomain(pkg: String, host: String?, now: Long = System.currentTimeMillis()) {
         val normalized = host?.let { DomainBlockStore.normalize(it) }
         if (normalized.isNullOrBlank()) {
@@ -162,7 +167,7 @@ internal class BrowserWebsiteState {
         return now - candidateSince
     }
 
-    fun resetAfterRedirect(pkg: String) {
+    fun resetAfterRedirect(pkg: String, now: Long = System.currentTimeMillis()) {
         currentPkg = pkg
         currentDomain = null
         currentDomainAt = 0L
@@ -170,11 +175,13 @@ internal class BrowserWebsiteState {
         confirmedDomain = null
         resetCandidate()
         clearPendingDomain(pkg)
-        noteAddressEditing(pkg)
+        noteAddressEditing(pkg, now)
+        redirectGraceUntilByPkg[pkg] = now + REDIRECT_GRACE_MS
     }
 
     companion object {
         const val DOMAIN_CONFIRM_MS = 700L
+        const val REDIRECT_GRACE_MS = 900L
 
         private const val ADDRESS_EDIT_GRACE_MS = 1_400L
         private const val FIREFOX_LAST_DOMAIN_TTL_MS = 12_000L
