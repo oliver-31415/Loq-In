@@ -92,12 +92,6 @@
     <string name="in_app_master_state_mixed_fmt">%1$d of %2$d apps</string>
     <string name="in_app_count_blocked_fmt">%1$d of %2$d blocked</string>
     <string name="in_app_count_allowed_fmt">%1$d of %2$d allowed</string>
-    <string name="in_app_outcome_block_one_fmt">Opening %1$s sends you back.</string>
-    <string name="in_app_outcome_block_many_fmt">%1$d sections are hidden. Opening one sends you back.</string>
-    <string name="in_app_outcome_allow_none">Every section listed here is blocked.</string>
-    <string name="in_app_outcome_allow_fmt">Only %1$s stays available. The other %2$d listed sections are blocked.</string>
-    <string name="in_app_see_where">See where</string>
-    <string name="in_app_see_where_cd_fmt">See where in %1$s</string>
     <string name="in_app_tag_blocked">Blocked</string>
     <string name="in_app_tag_allowed">Allowed</string>
     <string name="in_app_tag_pending">Pending</string>

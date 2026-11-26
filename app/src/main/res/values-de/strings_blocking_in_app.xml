@@ -91,12 +91,6 @@
     <string name="in_app_master_state_mixed_fmt">%1$d von %2$d Apps</string>
     <string name="in_app_count_blocked_fmt">%1$d von %2$d blockiert</string>
     <string name="in_app_count_allowed_fmt">%1$d von %2$d erlaubt</string>
-    <string name="in_app_outcome_block_one_fmt">Beim Öffnen von %1$s wirst du zurückgeleitet.</string>
-    <string name="in_app_outcome_block_many_fmt">%1$d Bereiche sind ausgeblendet. Öffnest du einen, wirst du zurückgeleitet.</string>
-    <string name="in_app_outcome_allow_none">Alle hier gelisteten Bereiche sind blockiert.</string>
-    <string name="in_app_outcome_allow_fmt">Nur %1$s bleibt verfügbar. Die anderen %2$d Bereiche sind blockiert.</string>
-    <string name="in_app_see_where">Wo genau</string>
-    <string name="in_app_see_where_cd_fmt">Wo genau in %1$s</string>
     <string name="in_app_tag_blocked">Blockiert</string>
     <string name="in_app_tag_allowed">Erlaubt</string>
     <string name="in_app_tag_pending">Ausstehend</string>

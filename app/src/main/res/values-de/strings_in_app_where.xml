@@ -2,7 +2,9 @@
 <resources>
     <string name="in_app_where_title_fmt">Wo was in %1$s ist</string>
     <string name="in_app_where_shelf">In deinem Feed · ausgeblendet</string>
-    <string name="in_app_where_block_fmt">%1$s blockiert. Beim Öffnen wirst du zurückgeleitet.</string>
+    <string name="in_app_where_block_fmt">Blockiert: %1$s</string>
+    <string name="in_app_where_row">Wo diese erscheinen</string>
+    <string name="in_app_where_row_cd_fmt">Wo Bereiche in %1$s erscheinen</string>
     <string name="in_app_where_allow_fmt">Nur %1$s bleibt verfügbar.</string>
     <string name="in_app_where_allow_none">Hier bleibt nichts verfügbar.</string>
     <string name="in_app_where_also_fmt">Auch blockiert: %1$s</string>

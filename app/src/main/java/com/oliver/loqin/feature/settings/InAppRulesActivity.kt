@@ -64,6 +64,8 @@ class InAppRulesActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_FOCUS_PACKAGE = "extra_focus_package"
         const val EXTRA_PROFILE_NAME = "extra_profile_name"
+        private const val STATE_EXPANDED = "state_expanded_packages"
+        private const val STATE_NOT_INSTALLED_EXPANDED = "state_not_installed_expanded"
     }
 
     private lateinit var container: LinearLayout
@@ -115,8 +117,18 @@ class InAppRulesActivity : AppCompatActivity() {
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
         toolbar.setNavigationOnClickListener { finish() }
 
+        savedInstanceState?.let { state ->
+            state.getStringArrayList(STATE_EXPANDED)?.let { expandedPackagesOrNull = it.toMutableSet() }
+            notInstalledExpanded = state.getBoolean(STATE_NOT_INSTALLED_EXPANDED, false)
+        }
         setupModeToggle()
         render()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        expandedPackagesOrNull?.let { outState.putStringArrayList(STATE_EXPANDED, ArrayList(it)) }
+        outState.putBoolean(STATE_NOT_INSTALLED_EXPANDED, notInstalledExpanded)
     }
 
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
@@ -171,6 +183,7 @@ class InAppRulesActivity : AppCompatActivity() {
 
         buildPageTop()
         val (absent, present) = visibleGroups.partition { (_, status) -> status == AppInstallStatus.NOT_INSTALLED }
+        initExpandedPackages(present.map { it.first }, focusPackage)
         present.forEach { (group, status) ->
             val card = buildAppCardView(group, status)
             container.addView(card)
@@ -478,6 +491,30 @@ class InAppRulesActivity : AppCompatActivity() {
 
     private var notInstalledExpanded = false
 
+    /** App cards that are unfolded; set on the first render, then follows the user's taps. */
+    private var expandedPackagesOrNull: MutableSet<String>? = null
+    private val expandedPackages: MutableSet<String> get() = expandedPackagesOrNull ?: mutableSetOf()
+
+    /**
+     * Unfolds the focused app and every installed app with a section on; with none on, the
+     * first installed app, so the screen never opens as a wall of folded cards.
+     */
+    private fun initExpandedPackages(present: List<AppGroup>, focusPackage: String) {
+        if (expandedPackagesOrNull != null) return
+        val withRules = present.filter { g -> g.surfaces.any { shownState(it) } }.map { it.packageName }
+        expandedPackagesOrNull = (withRules.ifEmpty { present.take(1).map { it.packageName } } +
+            listOfNotNull(focusPackage.takeIf { it.isNotBlank() })).toMutableSet()
+    }
+
+    private fun brandIconRes(packageName: String): Int = when (packageName) {
+        "com.google.android.youtube" -> R.drawable.brand_youtube_24
+        "com.instagram.android" -> R.drawable.brand_instagram_24
+        "com.twitter.android" -> R.drawable.brand_x_24
+        "com.snapchat.android" -> R.drawable.brand_snapchat_24
+        "com.facebook.katana" -> R.drawable.brand_facebook_24
+        else -> R.drawable.apps_24
+    }
+
     private data class Freshness(val version: String?, val stale: Boolean, val everDetected: Boolean)
 
     private fun freshness(group: AppGroup): Freshness {
@@ -581,7 +618,7 @@ class InAppRulesActivity : AppCompatActivity() {
                 pending -> getString(R.string.in_app_tag_pending) to false
                 allow && on -> getString(R.string.in_app_tag_allowed) to true
                 allow && !on -> getString(R.string.in_app_tag_blocked) to false
-                on -> getString(R.string.in_app_tag_blocked) to true
+                // In block mode the switch already says it; a "Blocked" tag would repeat it.
                 else -> null to false
             }
             val lockedDisabled = prefKey == null || (readOnly && !canToggleWhileLocked)
@@ -602,14 +639,6 @@ class InAppRulesActivity : AppCompatActivity() {
         }
 
         val labels = onSurfaces.map { getString(it.labelRes) }
-        val outcome = when {
-            !installed -> null
-            allow && labels.isEmpty() -> getString(R.string.in_app_outcome_allow_none)
-            allow -> getString(R.string.in_app_outcome_allow_fmt, labels.joinToString(", "), countable.size - labels.size)
-            labels.size == 1 -> getString(R.string.in_app_outcome_block_one_fmt, labels.first())
-            labels.size > 1 -> getString(R.string.in_app_outcome_block_many_fmt, labels.size)
-            else -> null
-        }
         val fresh = freshness(group)
         val footnote = when {
             fresh.stale && fresh.version != null -> getString(R.string.in_app_footnote_stale_fmt, appName, fresh.version)
@@ -625,12 +654,15 @@ class InAppRulesActivity : AppCompatActivity() {
             packageName = group.packageName,
             appName = appName,
             icon = icon,
+            brandIconRes = brandIconRes(group.packageName),
             pillText = pillText,
             pillAccent = installed && onSurfaces.isNotEmpty(),
-            outcome = outcome,
-            showSeeWhere = installed && outcome != null,
-            seeWhereLabel = getString(R.string.in_app_see_where),
-            seeWhereCd = getString(R.string.in_app_see_where_cd_fmt, appName),
+            collapsedSummary = labels.takeIf { it.isNotEmpty() }?.joinToString(", "),
+            expanded = group.packageName in expandedPackages,
+            expandedState = getString(R.string.a11y_state_expanded),
+            collapsedState = getString(R.string.a11y_state_collapsed),
+            whereLabel = getString(R.string.in_app_where_row).takeIf { installed && InAppWhereSheet.hasMap(group.packageName) },
+            whereCd = getString(R.string.in_app_where_row_cd_fmt, appName),
             rows = rows,
             extraShorts = if (group.packageName == "com.google.android.youtube" && installed) {
                 getString(R.string.in_app_youtube_native_limit_compact_title) to getString(R.string.in_app_extra_shorts_sub)
@@ -647,11 +679,15 @@ class InAppRulesActivity : AppCompatActivity() {
                 val prefKey = surface.prefKey ?: return@appCard
                 toggleSurface(surface, group.packageName, prefKey, rowView)
             },
+            onExpandedChange = { open ->
+                if (open) expandedPackages += group.packageName else expandedPackages -= group.packageName
+            },
             onSeeWhere = {
                 val keys = onSurfaces.mapNotNull { it.surfaceKey }.toSet()
                 val all = countable.mapNotNull { it.surfaceKey }.toSet()
+                // The tab map is keyed by the store package, also for patched YouTube builds.
                 InAppWhereSheet.show(
-                    this, appName, icon, installedPackage(group) ?: group.packageName,
+                    this, appName, icon, group.packageName,
                     blockedSurfaceKeys = if (allow) all - keys else keys,
                     allowMode = allow,
                     allowedSurfaceKeys = if (allow) keys else emptySet(),
@@ -667,7 +703,7 @@ class InAppRulesActivity : AppCompatActivity() {
         else resources.getQuantityString(R.plurals.in_app_not_installed_set, rulesSet, rulesSet)
         return InAppRuleViews.notInstalledRow(
             this,
-            absent.map { getString(it.titleRes).take(1) },
+            absent.map { brandIconRes(it.packageName) },
             resources.getQuantityString(R.plurals.in_app_not_installed_title, absent.size, absent.size),
             getString(R.string.in_app_not_installed_sub_fmt, setText),
             notInstalledExpanded,

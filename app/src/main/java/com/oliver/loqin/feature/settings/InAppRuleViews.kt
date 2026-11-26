@@ -23,6 +23,9 @@ import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.text.TextUtils
+import android.transition.AutoTransition
+import android.transition.TransitionManager
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -36,7 +39,6 @@ import androidx.core.view.AccessibilityDelegateCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.accessibility.AccessibilityNodeInfoCompat
 import androidx.core.widget.TextViewCompat
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.oliver.loqin.R
 import com.oliver.loqin.theme.AccentColor
@@ -63,13 +65,16 @@ data class SectionRowModel(
 data class AppCardModel(
     val packageName: String,
     val appName: String,
-    val icon: Drawable?,
+    val icon: Drawable?,        // the installed app's icon; null falls back to [brandIconRes]
+    val brandIconRes: Int,      // monochrome glyph for apps that are not installed
     val pillText: String,       // "1 of 5 blocked" / "Not installed" / "Disabled"
     val pillAccent: Boolean,
-    val outcome: String?,       // null = no outcome line
-    val showSeeWhere: Boolean,
-    val seeWhereLabel: String,  // "See where"
-    val seeWhereCd: String,     // "See where in YouTube"
+    val collapsedSummary: String?, // section names that are on, shown while collapsed
+    val expanded: Boolean,
+    val expandedState: String,  // spoken "Expanded"
+    val collapsedState: String, // spoken "Collapsed"
+    val whereLabel: String?,    // "Where these appear"; null = no row
+    val whereCd: String,        // "Where sections appear in YouTube"
     val rows: List<SectionRowModel>,
     val extraShorts: Pair<String, String>?, // (title, subtitle) or null
     val footnote: String?,      // null = none
@@ -80,6 +85,9 @@ object InAppRuleViews {
 
     private const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
     private const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
+    private const val ANIM_MS = 180L
+    private const val TAG_SUMMARY = "inAppCardSummary"
+    private const val TAG_CHEVRON = "inAppCardChevron"
 
     private val medium: Typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
 
@@ -131,7 +139,8 @@ object InAppRuleViews {
             contentDescription = "$title, $subtitle"
             ViewCompat.setStateDescription(this, stateDescription)
             asSwitch(this)
-            addView(rowIcon(ctx, R.drawable.play_arrow_24, p.strong), rowIconParams(ctx))
+            val iconTint = if (state == MasterState.OFF) p.onSurfaceVariant else p.strong
+            addView(rowIcon(ctx, R.drawable.play_arrow_24, iconTint), rowIconParams(ctx))
             addView(rowTexts(ctx, title, subtitle), rowTextParams(ctx))
             val thumb = if (state == MasterState.MIXED) R.drawable.remove_24 else R.drawable.loqin_switch_thumb_icon
             val sw = switchFor(ctx, checked = state == MasterState.ON, thumb = thumb).apply {
@@ -147,33 +156,58 @@ object InAppRuleViews {
         ctx: Context,
         model: AppCardModel,
         onRowClick: (key: String, row: View) -> Unit,
+        onExpandedChange: (expanded: Boolean) -> Unit,
         onSeeWhere: () -> Unit,
         onExtraShorts: () -> Unit,
     ): View {
         val p = Palette(ctx)
-        // One grouped list per app: header (with its outcome line), a switch row per section,
-        // then the optional Extra Shorts row and footnote as further segments.
+        // One grouped list per app: a header that folds the card, a switch row per section,
+        // then the optional "where" row, Extra Shorts row and footnote as further segments.
         val group = newGroup(ctx)
 
-        group.addView(header(ctx, p, model, onSeeWhere))
-
-        for (row in model.rows) {
-            group.addView(sectionRow(ctx, p, row, onRowClick))
+        val body = mutableListOf<View>()
+        model.rows.mapTo(body) { sectionRow(ctx, p, it, onRowClick) }
+        model.whereLabel?.let { label ->
+            body += chevronRow(ctx, p, R.drawable.visibility_24, label, null, onSeeWhere).apply {
+                contentDescription = model.whereCd
+            }
         }
-
         model.extraShorts?.let { (title, subtitle) ->
-            group.addView(extraShortsRow(ctx, p, title, subtitle, onExtraShorts))
+            body += chevronRow(ctx, p, R.drawable.security_24, title, subtitle, onExtraShorts)
+        }
+        model.footnote?.let { note ->
+            body += footnoteRow(ctx, p, note, model.footnoteWarning)
         }
 
-        model.footnote?.let { note ->
-            group.addView(footnoteRow(ctx, p, note, model.footnoteWarning))
+        var expanded = model.expanded
+        val header = header(ctx, p, model)
+        val summary = header.findViewWithTag<View>(TAG_SUMMARY)
+        val chevron = header.findViewWithTag<View>(TAG_CHEVRON)
+        fun apply(animate: Boolean) {
+            body.forEach { it.visibility = if (expanded) View.VISIBLE else View.GONE }
+            summary?.visibility = if (!expanded && model.collapsedSummary != null) View.VISIBLE else View.GONE
+            val angle = if (expanded) 180f else 0f
+            if (animate) chevron?.animate()?.rotation(angle)?.setDuration(ANIM_MS) else chevron?.rotation = angle
+            ViewCompat.setStateDescription(header, if (expanded) model.expandedState else model.collapsedState)
         }
+        header.setOnClickListener {
+            expanded = !expanded
+            (group.parent as? ViewGroup)?.let { parent ->
+                TransitionManager.beginDelayedTransition(parent, AutoTransition().setDuration(ANIM_MS))
+            }
+            apply(animate = true)
+            onExpandedChange(expanded)
+        }
+
+        group.addView(header)
+        body.forEach { group.addView(it) }
+        apply(animate = false)
         return group
     }
 
     fun notInstalledRow(
         ctx: Context,
-        letters: List<String>,
+        brandIcons: List<Int>,
         title: String,
         subtitle: String,
         expanded: Boolean,
@@ -183,19 +217,11 @@ object InAppRuleViews {
         val p = Palette(ctx)
 
         val stack = box(ctx).apply {
-            letters.take(3).forEachIndexed { i, letter ->
-                val square = TextView(ctx).apply {
-                    text = letter
-                    gravity = Gravity.CENTER
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    typeface = Typeface.DEFAULT_BOLD
-                    setTextColor(p.onSurfaceVariant)
-                    background = fill(p.surfaceVariant, dpF(ctx, 8), p.surface, dp(ctx, 2))
-                }
+            brandIcons.take(4).forEachIndexed { i, res ->
                 addView(
-                    square,
+                    brandBadge(ctx, p, res, stroke = true),
                     LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 28)).apply {
-                        if (i > 0) marginStart = -dp(ctx, 6)
+                        if (i > 0) marginStart = -dp(ctx, 8)
                     },
                 )
             }
@@ -216,13 +242,13 @@ object InAppRuleViews {
 
     // ---------------------------------------------------------------- app card parts
 
-    // Header segment: app icon, name and count pill; the outcome line and "See where" sit under
-    // the name. A 28dp icon plus a 12dp gap puts the name on the row text column (24dp + 16dp).
-    private fun header(ctx: Context, p: Palette, model: AppCardModel, onSeeWhere: () -> Unit): View {
+    // Header segment: app icon, name, count pill and a fold chevron; while folded, the names of
+    // the sections that are on sit under the name. A 28dp icon plus a 12dp gap puts the name on
+    // the row text column (24dp + 16dp).
+    private fun header(ctx: Context, p: Palette, model: AppCardModel): View {
         val nameView = label(ctx, model.appName, 17f, p.onSurface, medium).apply {
             maxLines = 2
             ViewCompat.setAccessibilityHeading(this, true)
-            contentDescription = "${model.appName}, ${model.pillText}"
         }
 
         val pill = if (model.pillAccent) {
@@ -236,62 +262,54 @@ object InAppRuleViews {
 
         val iconView: View = model.icon?.let { drawable ->
             ImageView(ctx).apply { setImageDrawable(drawable) }
-        } ?: glyph(ctx, R.drawable.apps_24, p.onSurfaceVariant)
+        } ?: brandBadge(ctx, p, model.brandIconRes, stroke = false)
 
-        val titleLine = box(ctx).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            addView(iconView, LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 28)))
-            addView(nameView, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(ctx, 12) })
-            addView(pill, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(ctx, 8) })
+        val summary = TextView(ctx).apply {
+            TextViewCompat.setTextAppearance(this, R.style.TextAppearance_LoqIn_RowSummary)
+            text = model.collapsedSummary
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            tag = TAG_SUMMARY
+        }
+        val texts = box(ctx, vertical = true).apply {
+            addView(nameView, LinearLayout.LayoutParams(MATCH, WRAP))
+            addView(summary, LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = dp(ctx, 2) })
         }
 
+        val chevron = rowIcon(ctx, R.drawable.keyboard_arrow_down_24, p.onSurfaceVariant).apply { tag = TAG_CHEVRON }
+
         val res = ctx.resources
-        return box(ctx, vertical = true).apply {
+        return box(ctx).apply {
             minimumHeight = res.getDimensionPixelSize(R.dimen.row_min_height_one_line)
             gravity = Gravity.CENTER_VERTICAL
+            isClickable = true
+            isFocusable = true
+            contentDescription = "${model.appName}, ${model.pillText}"
+            ViewCompat.setAccessibilityHeading(this, true)
             setPaddingRelative(
                 res.getDimensionPixelSize(R.dimen.row_padding_start),
                 res.getDimensionPixelSize(R.dimen.row_padding_vertical),
                 res.getDimensionPixelSize(R.dimen.row_padding_end),
                 res.getDimensionPixelSize(R.dimen.row_padding_vertical),
             )
-            addView(titleLine, LinearLayout.LayoutParams(MATCH, WRAP))
-            model.outcome?.let { outcomeText ->
-                addView(outcomeLine(ctx, p, outcomeText, model, onSeeWhere), LinearLayout.LayoutParams(MATCH, WRAP))
-            }
+            addView(iconView, LinearLayout.LayoutParams(dp(ctx, 28), dp(ctx, 28)))
+            addView(texts, LinearLayout.LayoutParams(0, WRAP, 1f).apply { marginStart = dp(ctx, 12) })
+            addView(pill, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(ctx, 8) })
+            addView(chevron, rowChevronParams(ctx))
         }
     }
 
-    private fun outcomeLine(
-        ctx: Context,
-        p: Palette,
-        outcomeText: String,
-        model: AppCardModel,
-        onSeeWhere: () -> Unit,
-    ): View {
-        return box(ctx).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPaddingRelative(dp(ctx, 28 + 12), dp(ctx, 4), 0, 0)
-            val outcome = TextView(ctx).apply {
-                TextViewCompat.setTextAppearance(this, R.style.TextAppearance_LoqIn_RowSummary)
-                text = outcomeText
-            }
-            addView(outcome, LinearLayout.LayoutParams(0, WRAP, 1f))
-            if (model.showSeeWhere) {
-                val seeWhere = MaterialButton(ctx, null, androidx.appcompat.R.attr.borderlessButtonStyle).apply {
-                    TextViewCompat.setTextAppearance(this, R.style.TextAppearance_LoqIn_Button)
-                    text = model.seeWhereLabel
-                    isAllCaps = false
-                    setTextColor(p.strong)
-                    minHeight = ctx.resources.getDimensionPixelSize(R.dimen.touch_target)
-                    minWidth = 0
-                    contentDescription = model.seeWhereCd
-                    setOnClickListener { onSeeWhere() }
-                }
-                addView(seeWhere, LinearLayout.LayoutParams(WRAP, WRAP).apply { marginStart = dp(ctx, 8) })
-            }
+    /** A brand glyph on a rounded tile, standing in for the icon of an app that is not installed. */
+    private fun brandBadge(ctx: Context, p: Palette, res: Int, stroke: Boolean): View =
+        ImageView(ctx).apply {
+            setImageResource(res)
+            imageTintList = ColorStateList.valueOf(p.onSurfaceVariant)
+            val inset = dp(ctx, 6)
+            setPadding(inset, inset, inset, inset)
+            background = if (stroke) fill(p.surfaceVariant, dpF(ctx, 8), p.surface, dp(ctx, 2))
+            else fill(p.surfaceVariant, dpF(ctx, 8))
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
-    }
 
     private fun sectionRow(ctx: Context, p: Palette, row: SectionRowModel, onRowClick: (String, View) -> Unit): View {
         val titleView = TextView(ctx).apply {
@@ -339,7 +357,7 @@ object InAppRuleViews {
             contentDescription = listOfNotNull(row.title, row.description).joinToString(", ")
             ViewCompat.setStateDescription(this, row.stateDescription)
             asSwitch(this)
-            addView(rowIcon(ctx, row.iconRes, p.strong), rowIconParams(ctx))
+            addView(rowIcon(ctx, row.iconRes, if (row.on) p.strong else p.onSurfaceVariant), rowIconParams(ctx))
             addView(texts, rowTextParams(ctx))
             addView(sw, rowSwitchParams(ctx))
         }
@@ -347,21 +365,31 @@ object InAppRuleViews {
         return rowView
     }
 
-    private fun extraShortsRow(
+    private fun chevronRow(
         ctx: Context,
         p: Palette,
+        iconRes: Int,
         title: String,
-        subtitle: String,
-        onExtraShorts: () -> Unit,
+        subtitle: String?,
+        onClick: () -> Unit,
     ): View {
         val row = listRow(ctx).apply {
             isClickable = true
             isFocusable = true
-            addView(rowIcon(ctx, R.drawable.security_24, p.strong), rowIconParams(ctx))
-            addView(rowTexts(ctx, title, subtitle), rowTextParams(ctx))
+            addView(rowIcon(ctx, iconRes, p.onSurfaceVariant), rowIconParams(ctx))
+            val texts = if (subtitle != null) {
+                rowTexts(ctx, title, subtitle)
+            } else {
+                TextView(ctx).apply {
+                    TextViewCompat.setTextAppearance(this, R.style.TextAppearance_LoqIn_RowTitle)
+                    text = title
+                }
+            }
+            addView(texts, rowTextParams(ctx))
             addView(rowChevron(ctx, R.drawable.keyboard_arrow_right_24, p.onSurfaceVariant), rowChevronParams(ctx))
         }
-        row.setOnClickListener { onExtraShorts() }
+        if (subtitle == null) row.minimumHeight = ctx.resources.getDimensionPixelSize(R.dimen.row_min_height_one_line)
+        row.setOnClickListener { onClick() }
         return row
     }
 
@@ -379,7 +407,14 @@ object InAppRuleViews {
                 dp(ctx, 12),
             )
             val iconRes = if (warning) R.drawable.info_24 else R.drawable.check_circle_24
-            addView(rowIcon(ctx, iconRes, ink), rowIconParams(ctx))
+            // 18dp in the 24dp icon slot: metadata, not an action.
+            addView(
+                rowIcon(ctx, iconRes, ink),
+                LinearLayout.LayoutParams(dp(ctx, 18), dp(ctx, 18)).apply {
+                    marginStart = dp(ctx, 3)
+                    marginEnd = dp(ctx, 3)
+                },
+            )
             val text = TextView(ctx).apply {
                 TextViewCompat.setTextAppearance(this, status.styleRes)
                 this.text = note

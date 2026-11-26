@@ -119,6 +119,9 @@ object InAppWhereSheet {
         "fb:marketplace" to R.string.in_app_surface_marketplace_label,
     )
 
+    /** Whether the sheet has a tab bar for this (store) package. */
+    fun hasMap(packageName: String): Boolean = packageName in tabMap
+
     fun show(
         activity: AppCompatActivity,
         appName: String,
