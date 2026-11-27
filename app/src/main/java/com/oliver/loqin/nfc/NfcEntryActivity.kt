@@ -132,7 +132,11 @@ class NfcEntryActivity : Activity() {
         // QR/barcode are trusted internal scans, so their control-mode gate can run immediately.
         // NFC is different: Android may dispatch unrelated contactless cards and other tags to this activity.
         // Resolve a real Loq In action or paired UID first so those foreign tags stay silent instead of producing a misleading control-mode warning.
-        if (fromBarcode && !AutomationModeStore.isBarcodeAllowed(this)) {
+        val incomingTargetProfile = (NfcSchema.parseCommandUri(intent?.data) as? NfcSchema.ProfileCommand)?.profile
+        val scanTargetProfile = resolveInactiveTargetGateProfile(incomingTargetProfile)
+        val barcodeAllowed = scanTargetProfile?.let { AutomationModeStore.isBarcodeAllowed(this, it) }
+            ?: AutomationModeStore.isBarcodeAllowed(this)
+        if (fromBarcode && !barcodeAllowed) {
             ControlModeGuidance.show(
                 activity = this,
                 source = "Barcode",
@@ -141,7 +145,9 @@ class NfcEntryActivity : Activity() {
             )
             return
         }
-        if (fromQr && !AutomationModeStore.isQrAllowed(this)) {
+        val qrAllowed = scanTargetProfile?.let { AutomationModeStore.isQrAllowed(this, it) }
+            ?: AutomationModeStore.isQrAllowed(this)
+        if (fromQr && !qrAllowed) {
             ControlModeGuidance.show(
                 activity = this,
                 source = "QR",
@@ -243,7 +249,10 @@ class NfcEntryActivity : Activity() {
         if (fromNfc) {
             // At this point NFC has been positively identified as a Loq In action.
             // Only now should the selected control mode be allowed to reject it with user-visible feedback.
-            if (!AutomationModeStore.isNfcAllowed(this)) {
+            val nfcTargetProfile = resolveInactiveTargetGateProfile((command as? NfcSchema.ProfileCommand)?.profile)
+            val nfcAllowed = nfcTargetProfile?.let { AutomationModeStore.isNfcAllowed(this, it) }
+                ?: AutomationModeStore.isNfcAllowed(this)
+            if (!nfcAllowed) {
                 NfcDiagnosticsStore.recordFailure(this, "nfc_channel_disabled")
                 ControlModeGuidance.show(
                     activity = this,
@@ -698,13 +707,13 @@ class NfcEntryActivity : Activity() {
                 val previousProfile = ProfileStore.getCurrent(this)
                 if (action == "temp_enable") {
                     showTempEnableDurationDialog(profile) { durationMs ->
+                        ProfileStore.setCurrent(this, profile)
                         SwitchModeStore.setTemporarilyEnabled(
                             this,
                             durationMs,
                             previousProfileOverride = previousProfile,
                             targetProfileForLog = profile
                         )
-                        ProfileStore.setCurrent(this, profile)
                         BlockingRuntime.ensureRunning(this)
                         TempEnableCountStore.incrementToday(this)
                         appendScanActionApplied(sourceLogTag, action, profile, durationMs = durationMs, request = "ask")
@@ -714,13 +723,13 @@ class NfcEntryActivity : Activity() {
                 }
 
                 val durationMs = resolveTempDurationMs(action, prefix = "temp_enable")
+                ProfileStore.setCurrent(this, profile)
                 SwitchModeStore.setTemporarilyEnabled(
                     this,
                     durationMs,
                     previousProfileOverride = previousProfile,
                     targetProfileForLog = profile
                 )
-                ProfileStore.setCurrent(this, profile)
                 BlockingRuntime.ensureRunning(this)
                 TempEnableCountStore.incrementToday(this)
                 appendScanActionApplied(sourceLogTag, action, profile, durationMs = durationMs)
@@ -1088,6 +1097,11 @@ class NfcEntryActivity : Activity() {
 
     private fun toast(msg: String) {
         Toast.makeText(applicationContext, msg, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun resolveInactiveTargetGateProfile(targetProfile: String?): String? {
+        if (SwitchModeStore.isEnabled(this) || SwitchModeStore.isBaseEnabled(this)) return null
+        return targetProfile?.takeIf { it.isNotBlank() && ProfileStore.profileExists(this, it) }
     }
 
     companion object {

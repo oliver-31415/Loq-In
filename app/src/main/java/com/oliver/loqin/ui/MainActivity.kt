@@ -2066,6 +2066,7 @@ class MainActivity : AppCompatActivity() {
                     refreshProfileRowsUi()
                     refreshBlockedList()
                     updateSwitchState()
+                    syncScanQuickActions()
                 }
                 .setNegativeButton(getString(android.R.string.cancel), null)
                 .showDestructiveAccented()
@@ -2454,7 +2455,12 @@ class MainActivity : AppCompatActivity() {
 
     /** Controls: which channels may turn Loq In on and off. */
     private fun openBlockingModeSheet() {
-        BlockingModeSheet.show(this) { updateHeroStrategy() }
+        BlockingModeSheet.show(this) {
+            updateHeroStrategy()
+            updateSwitchState()
+            syncScanQuickActions()
+            ProfileStore.notifyProfileChanged(this)
+        }
     }
 
     /** Hero badge: the controls that are on, with the lone control's icon (shield for several). */
@@ -4091,6 +4097,7 @@ class MainActivity : AppCompatActivity() {
         refreshBlockedList()
         updateSwitchState()
         refreshProfilesUi()
+        syncScanQuickActions()
         Snackbar.make(
             snackRoot(),
             getString(

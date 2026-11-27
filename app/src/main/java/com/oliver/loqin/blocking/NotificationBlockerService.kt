@@ -25,10 +25,13 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import android.util.LruCache
 import androidx.core.content.edit
+import com.oliver.loqin.data.prefs.ActiveSessionControlStore
 import com.oliver.loqin.data.prefs.BlockedInboxStore
 import com.oliver.loqin.data.prefs.BlockedNotificationEvent
 import com.oliver.loqin.data.prefs.EmergencyBypassStore
 import com.oliver.loqin.data.prefs.IgnoredUsageAppsStore
+import com.oliver.loqin.data.prefs.NotificationBlockStore
+import com.oliver.loqin.data.prefs.PerProfilePrefKeys
 import com.oliver.loqin.data.prefs.ProfileStore
 import com.oliver.loqin.data.prefs.ProfileRuleModeStore
 import com.oliver.loqin.data.prefs.SwitchModeStore
@@ -63,10 +66,14 @@ class NotificationBlockerService : NotificationListenerService() {
         }
 
         when {
-            key == KEY_NOTIF_ENABLED -> {
-                cachedEnabled = prefs.getBoolean(KEY_NOTIF_ENABLED, true)
+            key == KEY_NOTIF_ENABLED ||
+                key == KEY_SWITCH_MODE_ENABLED ||
+                key.startsWith(PerProfilePrefKeys.PREFIX_NOTIFICATION_BLOCK) ||
+                key.startsWith(ActiveSessionControlStore.KEY_PREFIX) -> {
+                cachedEnabled = NotificationBlockStore.isEnabled(this@NotificationBlockerService)
             }
             key == KEY_CURRENT_PROFILE -> {
+                cachedEnabled = NotificationBlockStore.isEnabled(this@NotificationBlockerService)
                 dirty = true
             }
             key.startsWith(KEY_BLOCKED_PREFIX) || key.startsWith(KEY_RULE_MODE_PREFIX) || key.startsWith(KEY_ALLOW_ESSENTIALS_PREFIX) -> {
@@ -84,7 +91,7 @@ class NotificationBlockerService : NotificationListenerService() {
 
     override fun onCreate() {
         super.onCreate()
-        cachedEnabled = prefs.getBoolean(KEY_NOTIF_ENABLED, true)
+        cachedEnabled = NotificationBlockStore.isEnabled(this)
         prefs.registerOnSharedPreferenceChangeListener(prefListener)
         dirty = true
     }
@@ -125,6 +132,7 @@ class NotificationBlockerService : NotificationListenerService() {
         cachedBlockedPrefixes = selected
         cachedAllowMode = allowMode
         cachedAllowEssentials = profile?.let { ProfileRuleModeStore.shouldAllowEssentialSystemApps(this, it) } ?: true
+        cachedEnabled = NotificationBlockStore.isEnabled(this)
         dirty = false
     }
 
@@ -165,7 +173,8 @@ class NotificationBlockerService : NotificationListenerService() {
             return
         }
 
-        // Global toggle (cached + refreshed via prefs listener)
+        refreshPolicyIfNeeded()
+        // Per-profile toggle (cached + refreshed on profile or setting change)
         if (!cachedEnabled) {
             return
         }
@@ -263,6 +272,7 @@ class NotificationBlockerService : NotificationListenerService() {
         private const val TAG = "NotificationBlocker"
         private const val PREFS = "loqin_prefs"
         private const val KEY_NOTIF_ENABLED = "block_notifications_enabled"
+        private const val KEY_SWITCH_MODE_ENABLED = "switch_mode_enabled"
         private const val KEY_CURRENT_PROFILE = "current_profile"
         private const val KEY_BLOCKED_PREFIX = "blocked_apps_"
         private const val KEY_RULE_MODE_PREFIX = "profile_rule_mode__"

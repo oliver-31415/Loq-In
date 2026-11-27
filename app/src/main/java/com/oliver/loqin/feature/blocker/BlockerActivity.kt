@@ -52,6 +52,7 @@ import com.oliver.loqin.blocking.BlockingRuntime
 import com.oliver.loqin.data.prefs.BlockAttemptStore
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.data.prefs.LastBlockReasonStore
+import com.oliver.loqin.feature.websites.WebsiteIconCache
 import com.oliver.loqin.theme.AccentColor
 import com.oliver.loqin.ui.ThemeUtils
 import com.oliver.loqin.util.FrameworkApi34Compat
@@ -73,6 +74,7 @@ class BlockerActivity : ComponentActivity() {
     private lateinit var btnClose: Button
     private var blockReasonSnapshot: LastBlockReasonStore.Snapshot? = null
     private var blockerBlobDrawable: BlockerBlobDrawable? = null
+    private var iconRequestToken: Int = 0
 
     private val handler = Handler(Looper.getMainLooper())
     private var tickRunning = false
@@ -283,9 +285,9 @@ class BlockerActivity : ComponentActivity() {
         blockerBlobDrawable = blobDrawable
         findViewById<View>(R.id.blocker_blob)?.background = blobDrawable
         attachBlockerBlobTouch(blobDrawable)
-        findViewById<ImageView>(R.id.blocker_app_icon)?.background = android.graphics.drawable.GradientDrawable().apply {
-            cornerRadius = 32 * density
-            setColor(ContextCompat.getColor(this@BlockerActivity, R.color.foqos_surface))
+        findViewById<ImageView>(R.id.blocker_app_icon)?.apply {
+            background = null
+            setPadding(0, 0, 0, 0)
         }
         findViewById<ImageView>(R.id.blocker_lock_badge)?.apply {
             background = android.graphics.drawable.GradientDrawable().apply {
@@ -507,10 +509,13 @@ class BlockerActivity : ComponentActivity() {
             titleView.text = getString(R.string.blocked_title_app_fmt, label)
             appNameView.visibility = View.GONE
         }
-        findViewById<ImageView>(R.id.blocker_app_icon)?.setImageDrawable(
-            pkg.takeIf { it.isNotBlank() }?.let { runCatching { packageManager.getApplicationIcon(it) }.getOrNull() }
-                ?: ContextCompat.getDrawable(this, R.drawable.app_blocking_black_24)
+        val websiteHost = BlockerAdaptiveIcon.resolveWebsiteHost(
+            extraWebsiteHost = intent?.getStringExtra(EXTRA_WEBSITE_HOST),
+            snapshotSource = snapshot?.source,
+            websiteSourceLabel = getString(R.string.block_reason_source_website),
+            snapshotMatched = snapshot?.matched,
         )
+        bindBlockerIcon(pkg = pkg, websiteHost = websiteHost)
         bindFocusAndBreak()
 
         if (BuildConfig.DEBUG) {
@@ -518,7 +523,7 @@ class BlockerActivity : ComponentActivity() {
             // the accessibility service, so debug builds log what the screen shows.
             android.util.Log.d(
                 "LoqInBlocker",
-                "shown pkg=$pkg title=${titleView.text} message=${messageView.text} attempts=${attemptsView.text.takeIf { attemptsView.isVisible }} task=$taskId",
+                "shown pkg=$pkg websiteHost=${websiteHost ?: "-"} title=${titleView.text} message=${messageView.text} attempts=${attemptsView.text.takeIf { attemptsView.isVisible }} task=$taskId",
             )
         }
 
@@ -537,6 +542,33 @@ class BlockerActivity : ComponentActivity() {
             }
             debugInfoButton.visibility = View.VISIBLE
         }
+    }
+
+    private fun bindBlockerIcon(pkg: String, websiteHost: String?) {
+        val iconView = findViewById<ImageView>(R.id.blocker_app_icon) ?: return
+        val surfaceColor = ContextCompat.getColor(this, R.color.foqos_surface)
+        val reqToken = ++iconRequestToken
+
+        if (!websiteHost.isNullOrBlank()) {
+            val cached = WebsiteIconCache.getCached(this, websiteHost)
+            if (cached != null) {
+                iconView.setImageDrawable(BlockerAdaptiveIcon.forWebsiteDrawable(this, cached, surfaceColor))
+            } else {
+                iconView.setImageDrawable(BlockerAdaptiveIcon.forWebsiteMonogram(this, websiteHost))
+                WebsiteIconCache.load(this, websiteHost) { loaded ->
+                    if (isFinishing || isDestroyed || iconRequestToken != reqToken) return@load
+                    iconView.setImageDrawable(BlockerAdaptiveIcon.forWebsiteDrawable(this, loaded, surfaceColor))
+                }
+            }
+            return
+        }
+
+        val rawAppIcon = pkg.takeIf { it.isNotBlank() }
+            ?.let { runCatching { packageManager.getApplicationIcon(it) }.getOrNull() }
+            ?: ContextCompat.getDrawable(this, R.drawable.app_blocking_black_24)
+        iconView.setImageDrawable(
+            rawAppIcon?.let { BlockerAdaptiveIcon.forAppDrawable(it, surfaceColor) }
+        )
     }
 
     private fun showBlockReasonInfo() {
@@ -726,6 +758,7 @@ class BlockerActivity : ComponentActivity() {
         private const val EXTRA_POST_ACK_YOUTUBE_CLEANUP_SHORTS = "post_ack_youtube_cleanup_shorts"
         private const val EXTRA_POST_ACK_YOUTUBE_CLEANUP_MINI = "post_ack_youtube_cleanup_mini"
         private const val EXTRA_RETURN_TO_PACKAGE_ON_CLOSE = "return_to_package_on_close"
+        private const val EXTRA_WEBSITE_HOST = "website_host"
 
         //Used by [AppWatcherService] to re-show the blocker if the user swipes it away from recents.
         @Volatile
@@ -844,7 +877,8 @@ class BlockerActivity : ComponentActivity() {
             postAcknowledgeYouTubeHome: Boolean = false,
             postAcknowledgeYouTubeClose: Boolean = false,
             postAcknowledgeYouTubeCleanupShorts: Boolean = false,
-            postAcknowledgeYouTubeCleanupMini: Boolean = true
+            postAcknowledgeYouTubeCleanupMini: Boolean = true,
+            websiteHost: String? = null
         ) {
             if (!SwitchModeStore.isEnabled(context)) {
                 clearVisibilityState("show_detailed_skipped_disabled")
@@ -862,6 +896,7 @@ class BlockerActivity : ComponentActivity() {
                 if (!label.isNullOrEmpty()) putExtra(EXTRA_LABEL, label)
                 if (!title.isNullOrEmpty()) putExtra(EXTRA_TITLE, title)
                 if (!message.isNullOrEmpty()) putExtra(EXTRA_MESSAGE, message)
+                if (!websiteHost.isNullOrBlank()) putExtra(EXTRA_WEBSITE_HOST, websiteHost)
                 if (postAcknowledgeBackCount > 0) {
                     putExtra(EXTRA_POST_ACK_BACK_COUNT, postAcknowledgeBackCount)
                 }

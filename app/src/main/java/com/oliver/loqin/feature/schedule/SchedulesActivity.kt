@@ -360,6 +360,7 @@ class SchedulesActivity : AppCompatActivity() {
             return
         }
         AutomationModeStore.setChannelAllowed(this, AutomationModeStore.Channel.SCHEDULE, true)
+        ProfileStore.notifyProfileChanged(this)
         SchedulePlanner.updateNextAlarm(this)
         SchedulePlanner.notifyNextChanged(this)
         // A schedule whose window is already open starts now, not at its next boundary.

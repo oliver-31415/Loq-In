@@ -55,7 +55,8 @@ class RoutineStepExecutor(
         private set
 
     override fun setProtection(turnOn: Boolean, profile: String?): RoutineStepRunner.ProtectionOutcome {
-        if (!AutomationModeStore.isScheduleAllowed(ctx)) {
+        val targetProfile = profile?.trim()?.takeIf { it.isNotBlank() }
+        if (!ScheduleReceiver.isScheduleAllowedForTarget(ctx, targetProfile)) {
             anyBlocked = true
             AppLogStore.append(
                 ctx,
@@ -101,8 +102,33 @@ class RoutineStepExecutor(
             return RoutineStepRunner.ProtectionOutcome(blocked = true)
         }
 
+        var changedProfile = false
+        var prevProfile: String? = null
+        var preSwitchedProfile = false
         val shouldWriteEnabled = baseEnabledBefore != turnOn
         if (shouldWriteEnabled) {
+            // When starting protection from OFF for a specific target profile, switch to it first
+            // so setEnabledBySchedule checks and latches the target profile's own Controls.
+            if (!baseEnabledBefore &&
+                turnOn &&
+                targetProfile != null &&
+                targetProfile != currentProfile &&
+                !SwitchModeStore.hasActiveTemporaryOverride(ctx) &&
+                ProfileStore.profileExists(ctx, targetProfile)
+            ) {
+                val applied = ProfileStore.setCurrent(ctx, targetProfile)
+                if (applied) {
+                    preSwitchedProfile = true
+                    changedProfile = true
+                    prevProfile = currentProfile
+                    anyApplied = true
+                    AppLogStore.append(
+                        ctx,
+                        "Schedule",
+                        "routine_step_profile id=${schedule.id} from=$currentProfile to=$targetProfile manual=$manualTest"
+                    )
+                }
+            }
             SwitchModeStore.setEnabledBySchedule(ctx, turnOn)
         }
 
@@ -133,10 +159,7 @@ class RoutineStepExecutor(
             }
         }
 
-        var changedProfile = false
-        var prevProfile: String? = null
-        val targetProfile = profile?.trim()?.takeIf { it.isNotBlank() }
-        if (targetProfile != null && targetProfile != currentProfile) {
+        if (!preSwitchedProfile && targetProfile != null && targetProfile != currentProfile) {
             val profOutcome = applyProfileSwitch(targetProfile)
             changedProfile = profOutcome.changedProfile
             prevProfile = profOutcome.previousProfile
@@ -165,7 +188,8 @@ class RoutineStepExecutor(
     }
 
     override fun switchProfile(profile: String): RoutineStepRunner.ProfileOutcome {
-        if (!AutomationModeStore.isScheduleAllowed(ctx)) {
+        val targetProfile = profile.trim()
+        if (!ScheduleReceiver.isScheduleAllowedForTarget(ctx, targetProfile.takeIf { it.isNotBlank() })) {
             anyBlocked = true
             AppLogStore.append(
                 ctx,
@@ -183,7 +207,7 @@ class RoutineStepExecutor(
             )
             return RoutineStepRunner.ProfileOutcome(blocked = true)
         }
-        return applyProfileSwitch(profile.trim())
+        return applyProfileSwitch(targetProfile)
     }
 
     private fun applyProfileSwitch(targetProfile: String): RoutineStepRunner.ProfileOutcome {

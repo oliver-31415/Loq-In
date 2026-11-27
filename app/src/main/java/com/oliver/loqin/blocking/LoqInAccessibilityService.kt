@@ -2438,7 +2438,8 @@ class LoqInAccessibilityService : AccessibilityService() {
         prePopupPhoneHome: Boolean = false,
         prePopupYouTubeHome: Boolean = false,
         prePopupYouTubeCloseShorts: Boolean = false,
-        closeBeforePopup: Boolean = false
+        closeBeforePopup: Boolean = false,
+        websiteHost: String? = null
     ) {
         if (!SwitchModeStore.isEnabled(this)) {
             BlockerActivity.clearVisibilityState("surface_block_skipped_disabled")
@@ -2606,7 +2607,8 @@ class LoqInAccessibilityService : AccessibilityService() {
                     postAcknowledgeYouTubeHome = postAcknowledgeYouTubeHome,
                     postAcknowledgeYouTubeClose = postAcknowledgeYouTubeClose,
                     postAcknowledgeYouTubeCleanupShorts = postAcknowledgeYouTubeCleanupShorts,
-                    postAcknowledgeYouTubeCleanupMini = postAcknowledgeYouTubeCleanupMini
+                    postAcknowledgeYouTubeCleanupMini = postAcknowledgeYouTubeCleanupMini,
+                    websiteHost = websiteHost
                 )
             }
         }
@@ -4480,7 +4482,8 @@ class LoqInAccessibilityService : AccessibilityService() {
             deferNavigationUntilAcknowledge = actionPlan.deferNavigationUntilAcknowledge,
             returnToPackageOnClose = actionPlan.returnToPackageOnClose,
             blockCategory = BlockCategoryCountStore.Category.WEBSITE,
-            prePopupPhoneHome = actionPlan.prePopupPhoneHome
+            prePopupPhoneHome = actionPlan.prePopupPhoneHome,
+            websiteHost = host
         )
     }
 
@@ -4625,7 +4628,8 @@ class LoqInAccessibilityService : AccessibilityService() {
             deferNavigationUntilAcknowledge = actionPlan.deferNavigationUntilAcknowledge,
             returnToPackageOnClose = actionPlan.returnToPackageOnClose,
             blockCategory = BlockCategoryCountStore.Category.WEBSITE,
-            prePopupPhoneHome = actionPlan.prePopupPhoneHome
+            prePopupPhoneHome = actionPlan.prePopupPhoneHome,
+            websiteHost = visibleHost
         )
     }
 
@@ -4730,7 +4734,8 @@ class LoqInAccessibilityService : AccessibilityService() {
                     backCount = 0,
                     deferNavigationUntilAcknowledge = false,
                     returnToPackageOnClose = false,
-                    blockCategory = BlockCategoryCountStore.Category.WEBSITE
+                    blockCategory = BlockCategoryCountStore.Category.WEBSITE,
+                    websiteHost = host
                 )
             }
         }

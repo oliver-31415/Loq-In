@@ -31,6 +31,7 @@ import androidx.core.view.isVisible
 import com.oliver.loqin.R
 import com.oliver.loqin.theme.CustomAccentApplier
 import com.oliver.loqin.data.prefs.AutomationModeStore
+import com.oliver.loqin.data.prefs.ProfileStore
 import com.oliver.loqin.feature.partner.PartnerSetupActivity
 import com.oliver.loqin.feature.qr.QrGenerateActivity
 import com.oliver.loqin.feature.schedule.SchedulesActivity
@@ -155,8 +156,14 @@ object BlockingModeSheet {
         }
 
         if (includeHeader) {
+            val activeProfile = ProfileStore.getCurrent(activity).orEmpty().trim()
+            val headerTitle = if (activeProfile.isNotEmpty()) {
+                "${activity.getString(R.string.blocking_mode_title)} · $activeProfile"
+            } else {
+                activity.getString(R.string.blocking_mode_title)
+            }
             list.addView(
-                SheetRows.header(activity, list, activity.getString(R.string.blocking_mode_title)) {
+                SheetRows.header(activity, list, headerTitle) {
                     onClose?.invoke()
                 }
             )

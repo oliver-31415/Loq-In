@@ -56,6 +56,8 @@ import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.timepicker.MaterialTimePicker
 import com.google.android.material.timepicker.TimeFormat
 import com.oliver.loqin.R
+import com.oliver.loqin.data.prefs.ActiveSessionControlStore
+import com.oliver.loqin.data.prefs.ActiveSessionControls
 import com.oliver.loqin.data.prefs.AutomationModeStore
 import com.oliver.loqin.data.prefs.PhoneMode
 import com.oliver.loqin.data.prefs.PhoneModeStore
@@ -1405,7 +1407,14 @@ class RoutineEditorActivity : AppCompatActivity() {
     }
 
     private fun runNow() {
-        if (!AutomationModeStore.isScheduleAllowed(this)) {
+        val previewTargets = ActiveSessionControls.routineTargetProfiles("", buildSpec())
+        val scheduleAllowed = ActiveSessionControls.isAnyScheduleOrRoutineAllowed(
+            protectionActive = ActiveSessionControlStore.isSessionActive(this),
+            activeSessionScheduleAllowed = AutomationModeStore.isScheduleAllowed(this),
+            candidateTargetProfiles = previewTargets,
+            profileScheduleAllowed = { profile -> AutomationModeStore.isScheduleAllowed(this, profile) },
+        )
+        if (!scheduleAllowed) {
             toast(R.string.routine_run_now_schedules_off)
             return
         }
@@ -1413,10 +1422,10 @@ class RoutineEditorActivity : AppCompatActivity() {
             toast(R.string.routine_need_step)
             return
         }
-        val weakens = startSteps.any { step ->
-            (step is RoutineStep.SetProtection && !step.turnOn) ||
-                (step is RoutineStep.SwitchProfile && SwitchModeStore.isBaseEnabled(this))
-        }
+        val weakens = ActiveSessionControls.startStepsWeakenProtection(
+            startSteps = startSteps,
+            baseProtectionEnabled = SwitchModeStore.isBaseEnabled(this),
+        )
         if (weakens &&
             ProtectionChangeGate.decision(this, ProtectionChangePolicy.Direction.WEAKER) !=
             ProtectionChangePolicy.Decision.APPLY_NOW

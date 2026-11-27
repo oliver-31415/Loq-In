@@ -25,6 +25,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import com.oliver.loqin.R
 import com.oliver.loqin.data.prefs.AutomationModeStore
+import com.oliver.loqin.data.prefs.ProfileStore
+import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.data.prefs.ScanCodeStore
 import com.oliver.loqin.feature.settings.ControlModeGuidance
 import com.oliver.loqin.nfc.InternalScanDispatchGuard
@@ -61,7 +63,17 @@ class ExternalQrActionActivity : AppCompatActivity() {
             return
         }
 
-        if (!AutomationModeStore.isQrAllowed(this)) {
+        val targetProfile = (NfcSchema.parseCommandUri(uri) as? NfcSchema.ProfileCommand)?.profile
+        val qrAllowed = if (!SwitchModeStore.isEnabled(this) &&
+            !SwitchModeStore.isBaseEnabled(this) &&
+            !targetProfile.isNullOrBlank() &&
+            ProfileStore.profileExists(this, targetProfile)
+        ) {
+            AutomationModeStore.isQrAllowed(this, targetProfile)
+        } else {
+            AutomationModeStore.isQrAllowed(this)
+        }
+        if (!qrAllowed) {
             ControlModeGuidance.show(
                 activity = this,
                 source = "QR",

@@ -40,6 +40,9 @@ import com.oliver.loqin.ui.dialog.InputSheet
 import com.oliver.loqin.data.prefs.DomainLimitStore
 import com.oliver.loqin.data.prefs.DomainVisitLimitStore
 import com.oliver.loqin.data.prefs.PauseRuleStore
+import com.oliver.loqin.data.prefs.AutomationModeStore
+import com.oliver.loqin.data.prefs.EmergencyBypassStore
+import com.oliver.loqin.data.prefs.NotificationBlockStore
 import com.oliver.loqin.data.prefs.ProfileLimitKeys
 import com.oliver.loqin.data.prefs.DomainBlockStore
 import com.oliver.loqin.data.prefs.InAppLimitStore
@@ -396,6 +399,12 @@ class ManageProfilesActivity : AppCompatActivity() {
             DomainVisitLimitStore.copyProfile(this, name, newName)
             PauseRuleStore.copyProfile(this, name, newName)
             ProfileLimitKeys.copyProfile(this, name, newName)
+            if (ProfileStore.isAutoBlockNewAppsEnabled(this, name)) {
+                ProfileStore.setAutoBlockNewAppsEnabled(this, newName, true)
+            }
+            AutomationModeStore.copyProfile(this, name, newName)
+            EmergencyBypassStore.copyProfile(this, name, newName)
+            NotificationBlockStore.copyProfile(this, name, newName)
             snackRoot().showLoqInStatus(getString(R.string.profile_duplicated, newName))
             refresh()
         } else {

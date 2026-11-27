@@ -40,6 +40,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import com.oliver.loqin.BuildConfig
 import com.oliver.loqin.blocking.BlockingRuntime
+import com.oliver.loqin.data.prefs.ActiveSessionControlStore
+import com.oliver.loqin.data.prefs.ActiveSessionControls
 import com.oliver.loqin.data.prefs.AppLogStore
 import com.oliver.loqin.data.prefs.AutomationModeStore
 import com.oliver.loqin.data.prefs.EmergencyBypassStore
@@ -86,7 +88,8 @@ class ScheduleReceiver : BroadcastReceiver() {
         // Heartbeat for schedule health diagnostics in UI.
         ScheduleRuntimeStore.markTickNow(ctx)
 
-        if (!AutomationModeStore.isScheduleAllowed(ctx)) {
+        val runRoutineId = intent.getIntExtra(EXTRA_RUN_ROUTINE_ID, -1)
+        if (!isAnyScheduleChannelAllowed(ctx, runRoutineId)) {
             AppLogStore.append(ctx, "Schedule", "action_result action=schedule result=blocked reason=control_mode")
             return
         }
@@ -120,7 +123,6 @@ class ScheduleReceiver : BroadcastReceiver() {
         }
 
         // Manual "Run now / Test" trigger from the routine editor.
-        val runRoutineId = intent.getIntExtra(EXTRA_RUN_ROUTINE_ID, -1)
         if (runRoutineId > 0) {
             handleManualRoutineRun(ctx, runRoutineId, System.currentTimeMillis())
             updateNextAlarmAndNotifyIfChanged(ctx)
@@ -504,7 +506,7 @@ class ScheduleReceiver : BroadcastReceiver() {
                             hadEnableAndDisable &&
                                 (ScheduleRuntimeStore.wasEnabledBySchedule(ctx) || manualOverrideWasActive)
                         ) {
-                            if (SwitchModeStore.isBaseEnabled(ctx)) {
+                            if (SwitchModeStore.isBaseEnabled(ctx) && AutomationModeStore.isScheduleAllowed(ctx)) {
                                 SwitchModeStore.setEnabledBySchedule(ctx, false)
                                 ScheduleRuntimeStore.setEnabledBySchedule(ctx, false)
                             }
@@ -515,7 +517,7 @@ class ScheduleReceiver : BroadcastReceiver() {
                                 !manualSchedulePauseAppliesToPrevious &&
                                 (ScheduleRuntimeStore.wasDisabledBySchedule(ctx) || manualOverrideWasActive)
                         ) {
-                            if (!SwitchModeStore.isBaseEnabled(ctx)) {
+                            if (!SwitchModeStore.isBaseEnabled(ctx) && AutomationModeStore.isScheduleAllowed(ctx)) {
                                 SwitchModeStore.setEnabledBySchedule(ctx, true)
                                 ScheduleRuntimeStore.setDisabledBySchedule(ctx, false)
                             }
@@ -955,12 +957,43 @@ class ScheduleReceiver : BroadcastReceiver() {
         )
     }
 
+    private fun isAnyScheduleChannelAllowed(ctx: Context, runRoutineId: Int): Boolean {
+        val all = ScheduleStore.getAll(ctx)
+        val candidateProfiles = linkedSetOf<String>()
+        for (s in all) {
+            if (s.routine) {
+                if (s.enabled || s.id == runRoutineId || ScheduleRuntimeStore.getRoutineExecState(ctx, s.id).isWaiting) {
+                    candidateProfiles += ActiveSessionControls.routineTargetProfiles(
+                        s.profile,
+                        RoutineLogic.effectiveSpec(s),
+                    )
+                }
+            } else if (s.enabled && s.profile.isNotBlank()) {
+                candidateProfiles += s.profile
+            }
+        }
+        return ActiveSessionControls.isAnyScheduleOrRoutineAllowed(
+            protectionActive = ActiveSessionControlStore.isSessionActive(ctx),
+            activeSessionScheduleAllowed = AutomationModeStore.isScheduleAllowed(ctx),
+            candidateTargetProfiles = candidateProfiles,
+            profileScheduleAllowed = { profile -> AutomationModeStore.isScheduleAllowed(ctx, profile) },
+        )
+    }
+
     private fun applySchedule(
         ctx: Context,
         s: ScheduleStore.Schedule,
         source: String,
         countNoopAsApplied: Boolean = false
     ): Boolean {
+        if (!isScheduleAllowedForTarget(ctx, s.profile)) {
+            AppLogStore.append(
+                ctx,
+                "Schedule",
+                "action_result action=${s.action.name.lowercase()} result=blocked reason=control_mode id=${s.id} source=$source"
+            )
+            return false
+        }
         if (EmergencyBypassStore.isActive(ctx)) {
             AppLogStore.append(
                 ctx,
@@ -1015,6 +1048,7 @@ class ScheduleReceiver : BroadcastReceiver() {
             }
         }
 
+        var preSwitchedProfile = false
         if (shouldWriteEnabled) {
             if (newEnabled && ScheduleRuntimeStore.isManualSchedulePausedFor(ctx, s.id)) {
                 AppLogStore.append(
@@ -1030,6 +1064,9 @@ class ScheduleReceiver : BroadcastReceiver() {
                 dbg("Schedule enable skipped by manual disable pause (id=${s.id}, source=$source)")
                 updateNextAlarmAndNotifyIfChanged(ctx)
                 return false
+            }
+            if (!baseEnabledBefore && newEnabled && profileChanged && s.profile.isNotBlank() && ProfileStore.profileExists(ctx, s.profile)) {
+                preSwitchedProfile = ProfileStore.setCurrent(ctx, s.profile)
             }
             SwitchModeStore.setEnabledBySchedule(ctx, newEnabled)
         }
@@ -1110,8 +1147,8 @@ class ScheduleReceiver : BroadcastReceiver() {
 
         // setCurrent is a no-op for unknown profile names: only count the switch when it really
         // happened, otherwise a schedule pointing at a missing profile would re-"apply" forever.
-        var profileApplied = false
-        if (profileChanged) {
+        var profileApplied = preSwitchedProfile
+        if (!preSwitchedProfile && profileChanged) {
             profileApplied = ProfileStore.setCurrent(ctx, s.profile)
             if (!profileApplied) {
                 AppLogStore.append(
@@ -1120,7 +1157,7 @@ class ScheduleReceiver : BroadcastReceiver() {
                     "Match failed reason=profile_missing id=${s.id} name=${ScheduleInsights.scheduleDisplayName(s)} profile=${s.profile}"
                 )
             }
-        } else if (tempOverrideActive && currentProfile != s.profile) {
+        } else if (!preSwitchedProfile && tempOverrideActive && currentProfile != s.profile) {
             if (SwitchModeStore.hasActiveTemporaryEnable(ctx)) {
                 SwitchModeStore.setTemporaryEnableRestoreProfileFromSchedule(ctx, s.profile)
                 dbg("Temporary enable active -> queue schedule profile restore (id=${s.id}, source=$source, target=${s.profile})")
@@ -1538,5 +1575,15 @@ class ScheduleReceiver : BroadcastReceiver() {
         private const val CONN_EXIT_GRACE_MS = 60_000L
         // SchedulePlanner uses 42-44.
         private const val GRACE_RECHECK_RC = 45
+
+        internal fun isScheduleAllowedForTarget(ctx: Context, targetProfile: String?): Boolean {
+            return ActiveSessionControls.isScheduleAllowedForTarget(
+                protectionActive = ActiveSessionControlStore.isSessionActive(ctx),
+                activeSessionScheduleAllowed = AutomationModeStore.isScheduleAllowed(ctx),
+                currentProfile = ProfileStore.getCurrent(ctx).orEmpty(),
+                targetProfile = targetProfile,
+                profileScheduleAllowed = { profile -> AutomationModeStore.isScheduleAllowed(ctx, profile) },
+            )
+        }
     }
 }

@@ -43,6 +43,7 @@ import com.oliver.loqin.data.prefs.AutostartStore
 import com.oliver.loqin.data.prefs.BlockingToggleKeys
 import com.oliver.loqin.data.prefs.EmergencyBypassStore
 import com.oliver.loqin.data.prefs.NotificationBlockStore
+import com.oliver.loqin.data.prefs.ProfileStore
 import com.oliver.loqin.data.prefs.SessionMissedNotificationsStore
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.theme.AccentColor
@@ -123,6 +124,7 @@ class BlockingFeaturesActivity : AppCompatActivity() {
         EdgeToEdgeUtils.setupClassic(activity = this, toolbar = toolbar)
         setSupportActionBar(toolbar)
         supportActionBar?.setDisplayHomeAsUpEnabled(true)
+        supportActionBar?.subtitle = ProfileStore.getCurrent(this)?.takeIf { it.isNotBlank() }
         toolbar.setNavigationOnClickListener { finish() }
         toolbar.setBackgroundColor(AccentColor.getToolbarBackgroundColor(this))
 
