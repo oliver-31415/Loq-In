@@ -5,24 +5,24 @@
     <!-- Overview -->
     <!-- ====================================================== -->
     <string name="toggle_options_title">Controls</string>
-    <string name="toggle_options_blocking_title">Control modes</string>
-    <string name="toggle_options_blocking_summary">Control modes, feature access, and safety options.</string>
+    <string name="toggle_options_blocking_title">Controls</string>
+    <string name="toggle_options_blocking_summary">Controls, feature access, and safety options.</string>
     <string name="toggle_options_features_title">Feature access</string>
     <string name="toggle_options_safety_title">Safety</string>
     <string name="toggle_options_display_title">Widgets &amp; shortcuts</string>
-    <string name="toggle_group_manage_blocking_modes">Control modes</string>
+    <string name="toggle_group_manage_blocking_modes">Controls</string>
     <string name="settings_blocking_modes_summary">Choose how Loq In is enabled or disabled.</string>
-    <string name="control_modes_profile_subtitle">Control modes for: %1$s</string>
+    <string name="control_modes_profile_subtitle">Controls for: %1$s</string>
     <string name="toggle_group_manage_other_blocking_features">Feature access</string>
-    <string name="settings_blocking_features_summary">Control access while active, notification blocking &amp; recap, and status.</string>
+    <string name="settings_blocking_features_summary">Access rules, notifications and recap</string>
 
     <!-- ====================================================== -->
     <!-- Sections and guidance -->
     <!-- ====================================================== -->
     <string name="toggle_section_control_mode">Control modes</string>
     <string name="toggle_section_control_mode_summary">Choose how Loq In is enabled and disabled.</string>
-    <string name="toggle_section_mixed_channels">Mixed mode channels</string>
-    <string name="toggle_section_mixed_channels_summary">Only used in Mixed mode. Choose which channels can control Loq In when Mixed mode is selected.</string>
+    <string name="toggle_section_mixed_channels">Controls</string>
+    <string name="toggle_section_mixed_channels_summary">Turn on as many as you like. Any control that’s on can change Loq In.</string>
     <string name="toggle_section_additional_features">Feature access while blocking</string>
     <string name="toggle_section_additional_features_summary">Allow selected edits and helper features while Loq In is active. Home appearance options are in Appearance.</string>
     <string name="toggle_section_protection">Safety &amp; restrictions</string>
@@ -30,7 +30,7 @@
     <string name="toggle_section_ui">Home appearance</string>
     <string name="toggle_section_ui_summary">Choose which Home cards, action shortcuts, system tiles, and widgets are visible or available.</string>
     <string name="toggle_guided_card_title">Start simple</string>
-    <string name="toggle_guided_card_body">Most people only need one control mode, optional NFC/QR friction, and emergency unlock. Everything else is advanced fine-tuning.</string>
+    <string name="toggle_guided_card_body">Most people only need one or two controls, optional NFC/QR friction, and emergency unlock. Everything else is advanced fine-tuning.</string>
     <string name="toggle_guided_card_action">Open FAQ &amp; tips</string>
     <string name="toggle_section_manual_controls">Manual controls</string>
     <string name="toggle_section_manual_controls_summary">Choose how the Home button and Quick Settings tile can control Loq In outside Mixed mode.</string>
@@ -56,39 +56,39 @@
     <string name="mode_already_active_fmt">%1$s is already active.</string>
     <string name="mode_one_must_stay_active">One mode must stay active.</string>
     <string name="mode_switch_info_toast">Modes are mutually exclusive. Switching now.</string>
-    <string name="mode_switch_requires_loqin_disabled">Disable Loq In first to change control mode.</string>
+    <string name="mode_switch_requires_loqin_disabled">Disable Loq In first to change Controls.</string>
     <string name="mode_not_supported_on_device">Not available on this device</string>
-    <string name="mode_blocked_nfc_action">NFC actions are disabled by current control mode.</string>
-    <string name="mode_blocked_qr_action">QR actions are disabled by current control mode.</string>
-    <string name="mode_blocked_barcode_action">Barcode actions are disabled by current control mode.</string>
+    <string name="mode_blocked_nfc_action">NFC is off in Controls.</string>
+    <string name="mode_blocked_qr_action">QR codes are off in Controls.</string>
+    <string name="mode_blocked_barcode_action">Barcodes are off in Controls.</string>
     <string name="control_mode_blocked_guidance_title">Control method blocks this action</string>
-    <string name="control_mode_blocked_guidance_message">%1$s\n\nOpen Control modes to review which actions are allowed. If Loq In is active, disable it first with one of the methods your current mode already allows before changing protection controls.</string>
+    <string name="control_mode_blocked_guidance_message">%1$s\n\nOpen Controls to review which actions are allowed. If Loq In is active, turn it off first with a control that’s already on before changing Controls.</string>
     <string name="control_mode_blocked_open_controls">Control settings</string>
     <string name="mode_blocked_tile_action">Quick Settings control is unavailable in the current mode.</string>
-    <string name="mode_blocked_button_action">Manual buttons are disabled by the current control mode.</string>
+    <string name="mode_blocked_button_action">The Home button is off in Controls.</string>
     <string name="mode_blocked_button_disable_enable_only">Manual buttons can only enable Loq In right now. Use your allowed control method to disable it.</string>
 
     <!-- ====================================================== -->
     <!-- Mixed mode channels -->
     <!-- ====================================================== -->
-    <string name="pref_mixed_allow_schedule_title">Allow schedule channel</string>
-    <string name="pref_mixed_allow_schedule_summary">Lets schedules enable/disable Loq In.</string>
-    <string name="toggle_detail_mixed_allow_schedule">When enabled, schedule automations are allowed to change Loq In state while Mixed mode is active.</string>
-    <string name="pref_mixed_allow_nfc_title">NFC control</string>
-    <string name="pref_mixed_allow_nfc_summary">Lets NFC actions control Loq In.</string>
-    <string name="toggle_detail_mixed_allow_nfc">When enabled, NFC actions are accepted while Mixed mode is active, including written tags and paired tags. Other allowed channels continue to work too.</string>
-    <string name="pref_mixed_allow_qr_title">QR control</string>
-    <string name="pref_mixed_allow_qr_summary">Lets QR actions control Loq In.</string>
-    <string name="toggle_detail_mixed_allow_qr">When enabled, QR control is allowed in Mixed mode.</string>
-    <string name="pref_mixed_allow_barcode_title">Barcode control</string>
-    <string name="pref_mixed_allow_barcode_summary">Lets barcode actions control Loq In.</string>
-    <string name="toggle_detail_mixed_allow_barcode">When enabled, saved barcode actions are accepted in Mixed mode.</string>
-    <string name="pref_mixed_allow_button_title">Manual controls</string>
-    <string name="pref_mixed_allow_button_summary">Let Home buttons and Quick Settings tiles enable and disable Loq In.</string>
+    <string name="pref_mixed_allow_schedule_title">Schedules</string>
+    <string name="pref_mixed_allow_schedule_summary">Your schedules turn Loq In on and off.</string>
+    <string name="toggle_detail_mixed_allow_schedule">When on, schedules can turn Loq In on and off.</string>
+    <string name="pref_mixed_allow_nfc_title">NFC tags</string>
+    <string name="pref_mixed_allow_nfc_summary">Tap a paired tag to turn Loq In on or off.</string>
+    <string name="toggle_detail_mixed_allow_nfc">When on, NFC actions are accepted, including written tags and paired tags. Other controls that are on keep working too.</string>
+    <string name="pref_mixed_allow_qr_title">QR codes</string>
+    <string name="pref_mixed_allow_qr_summary">Scan your Loq In QR code.</string>
+    <string name="toggle_detail_mixed_allow_qr">When on, a Loq In QR code can turn Loq In on and off.</string>
+    <string name="pref_mixed_allow_barcode_title">Barcodes</string>
+    <string name="pref_mixed_allow_barcode_summary">Scan a linked barcode.</string>
+    <string name="toggle_detail_mixed_allow_barcode">When on, saved barcode actions are accepted.</string>
+    <string name="pref_mixed_allow_button_title">Home button and tile</string>
+    <string name="pref_mixed_allow_button_summary">Enable and Disable on Home and in Quick Settings.</string>
     <string name="toggle_detail_mixed_allow_button">When enabled, Home buttons and Quick Settings tiles can fully control Loq In, including disabling it. Turn this off if manual controls should only start focus mode; the separate enable-only option will then be shown.</string>
-    <string name="pref_allow_button_enable_title">Enable-only manual controls</string>
-    <string name="pref_allow_button_enable_summary">Let Home buttons and Quick Settings tiles enable Loq In while disabling still requires an allowed control method.</string>
-    <string name="toggle_detail_allow_button_enable">When enabled, Home buttons and Quick Settings tiles can turn Loq In on in any control mode. Turning it off still requires the currently allowed control methods.</string>
+    <string name="pref_allow_button_enable_title">Button can still turn it on</string>
+    <string name="pref_allow_button_enable_summary">The Home button and tile can turn Loq In on. Turning it off needs another control.</string>
+    <string name="toggle_detail_allow_button_enable">When on, Home buttons and Quick Settings tiles can turn Loq In on even with the Home button control off. Turning it off still needs another control.</string>
     <string name="pref_lock_active_temporary_timer_title">Lock active temporary timer</string>
     <string name="pref_lock_active_temporary_timer_summary">Home cannot replace or shorten a running protection timer. A temporary pause can only be ended to restore protection. Allowed NFC, QR, and barcode actions still work.</string>
     <string name="mixed_channels_locked_while_loqin_enabled">Disable Loq In to edit control methods and access rules.</string>
@@ -102,7 +102,7 @@
     <string name="pref_mixed_allow_schedule_editing_summary">Lets you add, edit, delete, and toggle schedules while Loq In is active.</string>
     <string name="pref_mixed_allow_nfc_tag_writing_title">Allow NFC tag writing</string>
     <string name="pref_mixed_allow_nfc_tag_writing_summary">Lets you write and pair new NFC tags while Loq In is active.</string>
-    <string name="toggle_detail_mixed_allow_nfc_tag_writing">Safety default is locked while Loq In is enabled. Enable this only if you intentionally want writing or pairing new NFC tags while protection is active, regardless of the selected control mode.</string>
+    <string name="toggle_detail_mixed_allow_nfc_tag_writing">Safety default is locked while Loq In is enabled. Enable this only if you intentionally want writing or pairing new NFC tags while protection is active, whichever controls are on.</string>
 
     <!-- ====================================================== -->
     <!-- Feature access -->
@@ -296,7 +296,7 @@
     <string name="home_custom_active_timer">Active time</string>
     <string name="home_custom_main_button">Enable/Disable</string>
     <string name="home_custom_active_profile">Active profile</string>
-    <string name="home_custom_control_mode">Control mode</string>
+    <string name="home_custom_control_mode">Controls</string>
     <string name="home_custom_temporary">Temporary control</string>
     <string name="home_custom_emergency">Emergency unlock</string>
     <string name="home_custom_quick_actions">Quick actions</string>
@@ -310,7 +310,7 @@
     <string name="home_custom_active_timer_summary">Shows how long the current protection state has been active.</string>
     <string name="home_custom_main_button_summary">Shows the main button for enabling or disabling Loq In.</string>
     <string name="home_custom_active_profile_summary">Shows the currently active profile row.</string>
-    <string name="home_custom_control_mode_summary">Shows Schedule, NFC, QR, Barcode, or Mixed mode.</string>
+    <string name="home_custom_control_mode_summary">Shows which controls are on.</string>
     <string name="home_custom_temporary_summary">Shows Temporary enable or Temporary disable and its current state.</string>
     <string name="home_custom_emergency_summary">Shows Emergency unlock status and its shortcut.</string>
     <string name="home_custom_quick_actions_summary">Shows the quick action tile section.</string>

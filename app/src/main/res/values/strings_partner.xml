@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Control mode -->
+    <string name="pref_mode_partner_title">Partner mode</string>
+    <string name="pref_mode_partner_summary">Only a code from your partner can turn Loq In off.</string>
+    <string name="toggle_detail_mode_partner">Your partner keeps the codes in an authenticator app on their phone. Ask them for the current code to turn Loq In off. Works offline.</string>
+    <string name="pref_mixed_allow_partner_title">Partner code</string>
+    <string name="pref_mixed_allow_partner_summary">Lets a code from your partner turn Loq In off.</string>
+    <string name="toggle_detail_mixed_allow_partner">When on, a code from your partner’s authenticator app can turn Loq In off.</string>
+    <string name="blocking_mode_partner">Partner mode</string>
+    <string name="blocking_mode_partner_desc">Only your partner’s code can turn Loq In off</string>
+    <string name="dashboard_control_mode_partner">Partner</string>
+    <string name="blocking_mode_partner_setup_title">Set up your partner first</string>
+    <string name="blocking_mode_partner_setup_message">In Partner mode, only a code from your partner’s phone can turn protection off. Set it up together now. Until you do, the Disable button stays available so you can’t get locked out.</string>
+    <string name="blocking_mode_partner_setup_action">Set up partner</string>
+
+    <!-- Setup screen -->
+    <string name="partner_setup_title">Partner code</string>
+    <string name="partner_setup_intro">Your partner keeps a code for Loq In on their phone. To turn Loq In off, you ask them for it. Nothing goes online.</string>
+    <string name="partner_setup_name_hint">Your name (shown in their app)</string>
+    <string name="partner_setup_step1">Your partner opens an authenticator app on their phone, such as Google Authenticator, Microsoft Authenticator, Aegis or 2FAS. On an iPhone, the Camera app works too.</string>
+    <string name="partner_setup_step2">They add a new code by scanning this QR code.</string>
+    <string name="partner_setup_step3">You type the 6-digit code their app now shows.</string>
+    <string name="partner_setup_warning">Don’t scan this yourself. Anyone who has this code can turn Loq In off.</string>
+    <string name="partner_setup_show_key">Can’t scan? Show the setup key</string>
+    <string name="partner_setup_show_key_title">Show the setup key?</string>
+    <string name="partner_setup_show_key_message">Only show this to your partner. They type it into their app as a time-based code. Anyone who sees it can turn Loq In off.</string>
+    <string name="partner_setup_show_key_confirm">Show key</string>
+    <string name="partner_setup_enter_code">Enter their code</string>
+    <string name="partner_setup_confirm_title">Code from your partner</string>
+    <string name="partner_setup_confirm_message">Type the 6 digits their app shows for Loq In.</string>
+    <string name="partner_setup_wrong">That doesn’t match. Make sure both phones set the date and time automatically, then try the newest code.</string>
+    <string name="partner_setup_done">Partner set up. To turn Loq In off, ask them for a code.</string>
+    <string name="partner_default_account">Partner code</string>
+    <string name="partner_qr_desc">QR code for your partner to scan</string>
+
+    <!-- Set up state -->
+    <string name="partner_status_title">Your partner holds the codes</string>
+    <string name="partner_status_summary_fmt">Their app shows it as “%1$s”. Ask them for the current code to turn Loq In off.</string>
+    <string name="partner_replace">Set up a new partner</string>
+    <string name="partner_replace_summary">The old partner’s codes stop working once the new one is confirmed.</string>
+    <string name="partner_remove">Remove partner</string>
+    <string name="partner_remove_summary">Their codes stop working.</string>
+    <string name="partner_remove_title">Remove your partner?</string>
+    <string name="partner_remove_message">Their codes will stop turning Loq In off. If the partner code was your only control, the Disable button works again until you set up a new partner.</string>
+    <string name="partner_locked_hint">While Loq In is on, changing your partner needs one of their codes.</string>
+
+    <!-- Turning off -->
+    <string name="partner_disable_title">Ask your partner for a code</string>
+    <string name="partner_disable_message">Their authenticator app shows a 6-digit code for Loq In. It changes every 30 seconds.</string>
+    <string name="partner_change_title">Code from your current partner</string>
+    <string name="partner_change_message">Changing your partner while Loq In is on needs one of their codes.</string>
+    <string name="partner_code_wrong">Wrong code. Ask for the newest one.</string>
+    <string name="partner_code_reused">That code was already used. Wait for the next one.</string>
+    <string name="partner_code_locked_fmt">Too many wrong codes. Try again in %1$s.</string>
+    <string name="partner_wait_minutes_fmt">%1$d min</string>
+    <string name="partner_wait_seconds_fmt">%1$d s</string>
+    <string name="partner_turned_off">Loq In is off. Your partner’s code worked.</string>
+    <string name="home_choose_unlock_title">Turn Loq In off with</string>
+    <string name="home_choose_unlock_scan">Scan your code</string>
+    <string name="home_choose_unlock_partner">A code from your partner</string>
+</resources>

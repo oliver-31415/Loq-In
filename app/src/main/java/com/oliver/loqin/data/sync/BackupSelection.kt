@@ -349,6 +349,8 @@ object BackupCategoryFilter {
 
     private fun isNotificationBlockingPrefsKey(key: String): Boolean =
         key == "block_notifications_enabled" ||
+            key.startsWith("block_notifications_enabled__") ||
+            key == "block_notifications_per_profile_migrated_v1" ||
             key.startsWith("notification_block") ||
             key.startsWith("blocked_notification")
 
@@ -377,6 +379,9 @@ object BackupCategoryFilter {
             key.startsWith("session_limit_ever__") ||
             key.startsWith("attempt_limit__") ||
             key.startsWith("attempt_limit_ever__") -> setOf(BackupCategory.BLOCKED_APPS)
+
+        key.startsWith("block_notifications_enabled__") ->
+            setOf(BackupCategory.PROFILES, BackupCategory.NOTIFICATION_BLOCKING)
 
         isNotificationBlockingPrefsKey(key) -> setOf(BackupCategory.NOTIFICATION_BLOCKING)
 
@@ -471,6 +476,9 @@ object BackupCategoryFilter {
         key.startsWith("profile_website_rule_mode__") ->
             setOf(BackupCategory.PROFILES, BackupCategory.WEBSITE_BROWSER_SETTINGS)
 
+        key.startsWith("block_notifications_enabled__") ->
+            setOf(BackupCategory.PROFILES, BackupCategory.NOTIFICATION_BLOCKING)
+
         isNotificationBlockingPrefsKey(key) -> setOf(BackupCategory.NOTIFICATION_BLOCKING)
 
         isInAppBlockingPrefsKey(key) ||
@@ -545,8 +553,13 @@ object BackupCategoryFilter {
             key == "home_quick_actions_expanded" ||
             key.startsWith("pref_home_") -> setOf(BackupCategory.CONTROL_SETTINGS)
 
+        key.startsWith("automation_profile__") ||
+            key.startsWith("emergency_bypass_feature_enabled__") ->
+            setOf(BackupCategory.PROFILES, BackupCategory.CONTROL_SETTINGS)
+
         key.startsWith("automation_") ||
             key.startsWith("switch_mode_") ||
+            key.startsWith("session_control_floor__") ||
             key.startsWith("pref_show_") ||
             key.startsWith("temp_") ||
             key.startsWith("emergency_") -> setOf(BackupCategory.CONTROL_SETTINGS)

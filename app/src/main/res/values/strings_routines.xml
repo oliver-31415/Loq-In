@@ -1,0 +1,157 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Routines: a schedule whose conditions are joined by All or Any (RoutineEditorActivity) -->
+    <string name="routine_type">Routine</string>
+    <string name="routine_type_desc">Combine conditions and run steps in order</string>
+    <string name="routine_new_title">New routine</string>
+    <string name="routine_edit_title">Edit routine</string>
+    <string name="routine_name_hint">Name (optional)</string>
+    <string name="routine_save">Save routine</string>
+
+    <string name="routine_if">If</string>
+    <string name="routine_then">Then</string>
+    <string name="routine_gate_all">All of these</string>
+    <string name="routine_gate_any">Any of these</string>
+    <string name="routine_gate_all_summary">Runs while every condition matches.</string>
+    <string name="routine_gate_any_summary">Runs while at least one condition matches.</string>
+    <string name="routine_gate_all_time_summary">Runs during its hours while every other condition matches.</string>
+    <string name="routine_gate_any_time_summary">Runs during its hours while at least one other condition matches.</string>
+    <string name="routine_add_condition">Add condition</string>
+    <string name="routine_remove_condition_fmt">Remove %1$s</string>
+    <string name="routine_need_condition">Add at least one condition.</string>
+    <string name="routine_max_conditions">You can add up to %1$d conditions.</string>
+
+    <string name="routine_cond_time">Time</string>
+    <string name="routine_cond_time_outside">Outside time window</string>
+    <string name="routine_cond_place">Place</string>
+    <string name="routine_cond_place_at">At a place</string>
+    <string name="routine_cond_place_away">Away from a place</string>
+    <string name="routine_cond_wifi">Wi-Fi network</string>
+    <string name="routine_cond_wifi_not">Not on Wi-Fi</string>
+    <string name="routine_cond_bt">Bluetooth device</string>
+    <string name="routine_cond_bt_not">Not connected to Bluetooth</string>
+    <string name="routine_cond_charging">Charging</string>
+    <string name="routine_cond_battery">Battery level</string>
+
+    <string name="routine_cond_negate_time">Outside this time window</string>
+    <string name="routine_cond_negate_wifi">Not on this Wi-Fi network</string>
+    <string name="routine_cond_negate_bt">Not connected to this device</string>
+    <string name="routine_cond_charging_yes">Phone is charging</string>
+    <string name="routine_cond_charging_no">Phone is not charging</string>
+    <string name="routine_cond_battery_below_fmt">Battery below %1$d%%</string>
+    <string name="routine_cond_battery_at_least_fmt">Battery %1$d%% or higher</string>
+    <string name="routine_cond_battery_hint">Battery percentage (5–95)</string>
+    <string name="routine_cond_battery_invalid">Enter a percentage from 5 to 95.</string>
+    <string name="routine_cond_battery_negate">At or above this level</string>
+    <string name="routine_cond_wifi_not_fmt">Not on Wi-Fi: %1$s</string>
+    <string name="routine_cond_bt_not_fmt">Not Bluetooth: %1$s</string>
+
+    <string name="routine_time_from_fmt">From %1$s</string>
+    <string name="routine_time_to_fmt">To %1$s</string>
+    <string name="routine_time_next_day_fmt">%1$s – %2$s next day</string>
+    <string name="routine_time_duration_hours_fmt">%1$dh</string>
+    <string name="routine_time_duration_hm_fmt">%1$dh %2$dm</string>
+    <string name="routine_time_pick_day">Pick at least one day.</string>
+    <string name="routine_time_same">Start and end can\'t be the same.</string>
+
+    <string name="routine_place_none">No place chosen yet</string>
+    <string name="routine_place_here">Use where I am</string>
+    <string name="routine_place_map">Pick on map</string>
+    <string name="routine_place_unknown">Couldn\'t find your location. Try the map.</string>
+    <string name="routine_place_pick">Choose a place first.</string>
+    <string name="routine_place_value_fmt">%1$s · %2$d m</string>
+    <string name="routine_place_at_fmt">At %1$s</string>
+    <string name="routine_place_away_fmt">Away from %1$s</string>
+    <string name="routine_place_radius_label">Radius</string>
+
+    <string name="routine_wifi_hint">Network name</string>
+    <string name="routine_wifi_current">Use current network</string>
+    <string name="routine_wifi_unknown">Couldn\'t read the current network. Type its name instead.</string>
+    <string name="routine_bt_none">No paired Bluetooth devices.</string>
+    <string name="routine_bt_hint">Device name or address</string>
+    <string name="routine_bt_pick_paired">Choose paired device</string>
+
+    <string name="routine_then_action_label">Protection</string>
+    <string name="routine_then_on">Turn protection on</string>
+    <string name="routine_then_off">Turn protection off</string>
+    <string name="routine_then_profile_label">Profile</string>
+    <string name="routine_profile_none">Choose a profile</string>
+    <string name="routine_profile_keep">Keep current profile</string>
+    <string name="routine_phone_modes_sub">Also switch on while the routine runs</string>
+    <string name="routine_ends_on">When the conditions stop matching, protection turns off again.</string>
+    <string name="routine_ends_off">When the conditions stop matching, protection turns back on.</string>
+
+    <!-- Ordered steps -->
+    <string name="routine_add_step">Add step</string>
+    <string name="routine_need_step">Add at least one step.</string>
+    <string name="routine_max_steps">You can add up to %1$d steps.</string>
+    <string name="routine_step_protection_on">Turn protection on</string>
+    <string name="routine_step_protection_on_profile_fmt">Turn protection on (%1$s)</string>
+    <string name="routine_step_protection_off">Turn protection off</string>
+    <string name="routine_step_switch_profile">Switch profile</string>
+    <string name="routine_step_switch_profile_fmt">Switch to %1$s</string>
+    <string name="routine_step_phone_mode">Phone mode</string>
+    <string name="routine_step_phone_mode_on_fmt">%1$s on</string>
+    <string name="routine_step_phone_mode_off_fmt">%1$s off</string>
+    <string name="routine_step_wait">Wait</string>
+    <string name="routine_step_wait_fmt">Wait %1$d min</string>
+    <string name="routine_step_wait_hours_fmt">Wait %1$dh</string>
+    <string name="routine_step_wait_hm_fmt">Wait %1$dh %2$dm</string>
+    <string name="routine_step_wait_hint">Minutes (1–1440)</string>
+    <string name="routine_step_wait_invalid">Enter between 1 and 1440 minutes.</string>
+    <string name="routine_step_do_nothing">Do nothing</string>
+    <string name="routine_step_notify">Show notification</string>
+    <string name="routine_step_notify_fmt">Notify: %1$s</string>
+    <string name="routine_step_notify_hint">Short message</string>
+    <string name="routine_step_notify_empty">Enter a notification message.</string>
+    <string name="routine_step_turn_on">Turn on</string>
+    <string name="routine_step_turn_off">Turn off</string>
+    <string name="routine_step_move_up">Move step up</string>
+    <string name="routine_step_move_down">Move step down</string>
+    <string name="routine_step_remove">Remove step</string>
+    <string name="routine_step_label_fmt">Step %1$d</string>
+
+    <!-- When it ends -->
+    <string name="routine_when_ends_header">When it ends</string>
+    <string name="routine_end_undo">Undo</string>
+    <string name="routine_end_steps">Run steps</string>
+    <string name="routine_end_nothing">Do nothing</string>
+    <string name="routine_end_undo_summary">Undo what it changed when conditions stop matching.</string>
+    <string name="routine_end_steps_summary">Run these steps when conditions stop matching.</string>
+    <string name="routine_end_nothing_summary">Leave everything as is when conditions stop matching.</string>
+
+    <!-- Options -->
+    <string name="routine_options_header">Options</string>
+    <string name="routine_option_enabled">Enabled</string>
+    <string name="routine_option_cooldown">Cooldown</string>
+    <string name="routine_option_cooldown_off">Off</string>
+    <string name="routine_option_cooldown_fmt">Don\'t run again for %1$d min</string>
+    <string name="routine_option_cooldown_hours_fmt">Don\'t run again for %1$dh</string>
+    <string name="routine_option_cooldown_custom">Custom minutes</string>
+    <string name="routine_option_cooldown_hint">Minutes (0–1440)</string>
+    <string name="routine_option_run_now">Run now</string>
+    <string name="routine_option_run_now_summary">Test the start steps once right now</string>
+    <string name="routine_run_now_started">Running routine steps now.</string>
+    <string name="routine_run_now_schedules_off">Turn on Schedules in Controls to run routines.</string>
+    <string name="routine_run_now_locked">Can\'t run a step that weakens active protection.</string>
+
+    <!-- Last run / waiting status -->
+    <string name="routine_last_ran_today_fmt">Last ran %1$s</string>
+    <string name="routine_last_ran_yesterday_fmt">Last ran yesterday, %1$s</string>
+    <string name="routine_last_ran_date_fmt">Last ran %1$s, %2$s</string>
+    <string name="routine_waiting_fmt">Waiting until %1$s</string>
+    <string name="routine_steps_count_fmt">%1$d steps</string>
+
+    <!-- Notification channel -->
+    <string name="routine_notif_channel_name">Routine alerts</string>
+    <string name="routine_notif_channel_desc">Notifications triggered by your routines</string>
+
+    <string name="routine_bg_location_title">Allow location all the time</string>
+    <string name="routine_bg_location_body">To notice your place or Wi-Fi network while Loq In is closed, Android needs location set to \"Allow all the time\".</string>
+    <string name="routine_bg_location_allow">Allow</string>
+    <string name="routine_bg_location_later">Not now</string>
+
+    <string name="routine_summary_all_fmt">All of: %1$s</string>
+    <string name="routine_summary_any_fmt">Any of: %1$s</string>
+    <string name="routine_summary_more_fmt">%1$s +%2$d</string>
+</resources>

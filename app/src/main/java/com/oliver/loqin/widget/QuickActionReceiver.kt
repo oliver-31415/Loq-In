@@ -66,7 +66,7 @@ class QuickActionReceiver : BroadcastReceiver() {
                 return false
             }
 
-            val canEnable = AutomationModeStore.isButtonEnableAllowed(context)
+            val canEnable = AutomationModeStore.canButtonEnable(context)
             if (!canEnable) {
                 AppLogStore.append(context, "Widget", "action_result action=enable result=blocked reason=control_mode")
                 Toast.makeText(context, context.getString(R.string.mode_blocked_tile_action), Toast.LENGTH_SHORT).show()

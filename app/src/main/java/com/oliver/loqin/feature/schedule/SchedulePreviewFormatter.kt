@@ -22,6 +22,7 @@ import android.content.Context
 import androidx.annotation.StringRes
 import com.oliver.loqin.R
 import com.oliver.loqin.data.prefs.ScheduleStore
+import com.oliver.loqin.platform.phonemode.PhoneModeController
 import com.oliver.loqin.util.TimeFormatPrefs
 import java.util.Locale
 
@@ -86,7 +87,15 @@ object SchedulePreviewFormatter {
 
     /** Label/value pairs for the app's row-style info dialog. */
     fun infoRows(context: Context, schedule: ScheduleStore.Schedule): List<Pair<String, String>> =
-        lines(schedule).map { context.getString(it.labelRes) to value(context, it) }
+        lines(schedule).map { context.getString(it.labelRes) to value(context, it) } +
+            listOfNotNull(phoneModesRow(context, schedule))
+
+    private fun phoneModesRow(context: Context, schedule: ScheduleStore.Schedule): Pair<String, String>? {
+        val modes = schedule.phoneModes.filter { it.isSupported() }
+        if (modes.isEmpty() || !PhoneModeController.actionCanOwnModes(schedule.action)) return null
+        return context.getString(R.string.phone_modes_title) to
+            modes.joinToString(" · ") { context.getString(phoneModeLabelRes(it)) }
+    }
 
     fun describe(context: Context, schedule: ScheduleStore.Schedule): String =
         lines(schedule).joinToString("\n") { line ->

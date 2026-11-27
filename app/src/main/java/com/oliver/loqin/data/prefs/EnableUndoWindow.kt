@@ -51,4 +51,8 @@ object EnableUndoWindow {
         clear(context)
         return 0L
     }
+
+    /** Whole seconds left, rounded up, so "1s" shows until the window really ends. */
+    fun remainingSeconds(context: Context, now: Long = System.currentTimeMillis()): Int =
+        ((remainingMs(context, now) + 999) / 1000).toInt()
 }

@@ -48,6 +48,7 @@ object ClockShiftGuard {
     private const val KEY_ANCHOR_ELAPSED = "clock_guard_anchor_elapsed_ms"
     private const val KEY_ANCHOR_BOOT = "clock_guard_anchor_boot"
     private const val KEY_OFFSET = "clock_guard_offset_ms"
+    private const val KEY_LAST_WALL = "clock_guard_last_wall_ms"
 
     // Network time corrections and alarm latency stay well inside this.
     private const val TOLERANCE_MS = 90_000L
@@ -77,15 +78,16 @@ object ClockShiftGuard {
         val anchorWall = sp.getLongCompat(KEY_ANCHOR_WALL, 0L)
         val anchorElapsed = sp.getLongCompat(KEY_ANCHOR_ELAPSED, 0L)
         val anchorBoot = sp.getLongCompat(KEY_ANCHOR_BOOT, -1L)
+        val lastWall = sp.getLongCompat(KEY_LAST_WALL, anchorWall)
 
         var delta = 0L
+        val sameBoot = anchorWall > 0L && boot >= 0 && boot == anchorBoot && elapsed >= anchorElapsed
         if (anchorWall > 0L) {
-            val sameBoot = boot >= 0 && boot == anchorBoot && elapsed >= anchorElapsed
             delta = if (sameBoot) {
                 wall - (anchorWall + (elapsed - anchorElapsed))
             } else {
                 // Across a reboot only a clock set behind the last check can be told apart.
-                (wall - anchorWall).coerceAtMost(0L)
+                (wall - maxOf(anchorWall, lastWall)).coerceAtMost(0L)
             }
             if (abs(delta) <= TOLERANCE_MS) delta = 0L
         }
@@ -94,10 +96,19 @@ object ClockShiftGuard {
         // anchor while leaving the deadlines unshifted.
         val all = sp.all
         val autoTime = isAutoTimeOn(ctx)
+        // Within a boot the anchor only moves when a shift was applied. Re-anchoring after every
+        // small change would let repeated steps just under the tolerance add up unnoticed.
+        val reanchor = !sameBoot || delta != 0L
         sp.edit(commit = true) {
-            putLong(KEY_ANCHOR_WALL, wall)
-            putLong(KEY_ANCHOR_ELAPSED, elapsed)
-            putLong(KEY_ANCHOR_BOOT, boot)
+            // The best estimate of real time now, kept for the next comparison across a reboot. Within
+            // a boot it follows the monotonic clock, so small unnoticed steps don't move it; a shift
+            // that was applied is included, so it isn't counted twice.
+            putLong(KEY_LAST_WALL, if (sameBoot) anchorWall + (elapsed - anchorElapsed) + delta else wall)
+            if (reanchor) {
+                putLong(KEY_ANCHOR_WALL, wall)
+                putLong(KEY_ANCHOR_ELAPSED, elapsed)
+                putLong(KEY_ANCHOR_BOOT, boot)
+            }
             if (delta != 0L) {
                 for (key in SHIFTED_DEADLINE_KEYS) {
                     val until = (all[key] as? Long) ?: continue
@@ -117,6 +128,7 @@ object ClockShiftGuard {
         }
         if (delta != 0L) {
             runCatching { ProtectionChangeGate.shiftPending(ctx, delta) }
+            runCatching { ScheduleRuntimeStore.shiftRoutineWaitDeadlines(ctx, delta) }
             runCatching {
                 DiagnosticsTimelineStore.record(
                     ctx, "Protection", "Clock changed",
@@ -128,11 +140,15 @@ object ClockShiftGuard {
     }
 
     /** Now on the real calendar: the wall clock minus manual jumps made while automatic time is off. */
-    fun trustedToday(context: Context, zone: ZoneId = ZoneId.systemDefault()): LocalDate {
+    fun trustedToday(context: Context, zone: ZoneId = ZoneId.systemDefault()): LocalDate =
+        Instant.ofEpochMilli(trustedNowMillis(context)).atZone(zone).toLocalDate()
+
+    /** The wall clock minus manual jumps made while automatic time is off. */
+    fun trustedNowMillis(context: Context): Long {
         val ctx = context.applicationContext
         // With automatic time on, the wall clock is network time.
         val offset = if (isAutoTimeOn(ctx)) 0L else prefs(ctx).getLongCompat(KEY_OFFSET, 0L)
-        return Instant.ofEpochMilli(System.currentTimeMillis() - offset).atZone(zone).toLocalDate()
+        return System.currentTimeMillis() - offset
     }
 
     private fun isAutoTimeOn(ctx: Context): Boolean =

@@ -60,26 +60,48 @@ object SchedulePlanner {
     // Helps recover from OEM alarm delays/background restrictions by re-asserting the desired schedule state shortly after day rollover.
     private const val DAILY_WATCHDOG_RC = 44
 
+    // Dedicated alarm for routine Wait steps so waits and time boundaries never overwrite each other.
+    // Request code 45 is used by ScheduleReceiver.GRACE_RECHECK_RC.
+    private const val ROUTINE_WAIT_RC = 46
+
     fun updateNextAlarm(context: Context) {
         val ctx = context.applicationContext
 
         ScheduleStore.pruneExpired(ctx)
 
         val all = ScheduleStore.getAll(ctx).filter { it.enabled }
+        val enabledIds = all.mapTo(HashSet()) { it.id }
+
+        // Always sync the routine wait alarm independently of schedule time boundaries.
+        val nextWaitMs = ScheduleRuntimeStore.earliestRoutineWaitMs(ctx, enabledIds)
+        val nowMsForWait = System.currentTimeMillis()
+        if (nextWaitMs != null) {
+            val fireWaitAt = max(nowMsForWait + 1_000L, nextWaitMs)
+            scheduleRoutineWaitAlarm(ctx, fireWaitAt, nextWaitMs)
+        } else {
+            cancelRoutineWaitAlarm(ctx)
+        }
 
         // Location schedules are transition-driven and do not have a predictable "next" boundary, so exclude them from the next-schedule preview/alarm planner entirely.
         // Wi-Fi/Bluetooth schedules may still contribute a next boundary when they have an actual time window.
+        // A routine needs its windows' boundaries whenever it has at least one time condition.
         val timeBased = all.filter { s ->
-            !s.isLocationSchedule()
+            if (s.routine) s.hasTimeCondition() else !s.isLocationSchedule()
         }.filterNot { s ->
-            val isConn = !s.wifiSsid.isNullOrBlank() || !s.btDeviceName.isNullOrBlank() || !s.btDeviceAddress.isNullOrBlank()
-            isConn && s.startMinutes == 0 && s.endMinutes >= 1439
+            if (s.routine) {
+                false
+            } else {
+                val isConn = s.hasWifiCondition() || s.hasBtCondition()
+                isConn && s.startMinutes == 0 && s.endMinutes >= 1439
+            }
         }
+
+        val hasBatteryThreshold = all.any { it.hasPowerOrBatteryCondition() }
 
         if (timeBased.isEmpty()) {
             saveNextBoundary(ctx, -1L)
             cancelAlarm(ctx)
-            ensureFallbackAlarm(ctx, enabled = false)
+            ensureFallbackAlarm(ctx, enabled = nextWaitMs != null || hasBatteryThreshold)
             ensureDailyWatchdog(ctx, enabled = all.isNotEmpty())
             return
         }
@@ -94,7 +116,7 @@ object SchedulePlanner {
 
         fun atMinutes(baseDay: Calendar, minutes: Int): Long {
             return (baseDay.clone() as Calendar).apply {
-                set(Calendar.HOUR_OF_DAY, minutes/60)
+                set(Calendar.HOUR_OF_DAY, minutes / 60)
                 set(Calendar.MINUTE, minutes % 60)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
@@ -110,6 +132,25 @@ object SchedulePlanner {
         }
 
         for (s in timeBased) {
+            if (s.routine) {
+                val spec = RoutineLogic.effectiveSpec(s)
+                val timeConds = spec.conditions.filterIsInstance<RoutineCondition.Time>()
+                for (tc in timeConds) {
+                    if (tc.startMinutes == tc.endMinutes) continue
+                    for (offset in -1 until 14) {
+                        val day = Calendar.getInstance().apply {
+                            timeInMillis = nowMs
+                            add(Calendar.DAY_OF_YEAR, offset)
+                        }
+                        val bit = ScheduleStore.Days.fromCalendarDay(day.get(Calendar.DAY_OF_WEEK))
+                        if (tc.daysMask and bit == 0) continue
+                        consider(atMinutes(day, tc.startMinutes))
+                        consider(ScheduleWindow.endOfWindow(tc.startMinutes, tc.endMinutes, day).timeInMillis)
+                    }
+                }
+                continue
+            }
+
             val horizonDays = when (s.type) {
                 ScheduleStore.Type.WEEKLY -> 14
                 ScheduleStore.Type.ONE_TIME -> if (s.startDate <= 0 || s.endDate <= 0) continue else 30
@@ -146,7 +187,7 @@ object SchedulePlanner {
         } else {
             saveNextBoundary(ctx, -1L)
             cancelAlarm(ctx)
-            ensureFallbackAlarm(ctx, enabled = false)
+            ensureFallbackAlarm(ctx, enabled = nextWaitMs != null || hasBatteryThreshold)
             ensureDailyWatchdog(ctx, enabled = all.isNotEmpty())
         }
     }
@@ -189,6 +230,29 @@ object SchedulePlanner {
             // Best-effort fallback: may be deferred in Doze
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pi)
         }
+    }
+
+    private fun scheduleRoutineWaitAlarm(ctx: Context, triggerAtMs: Long, waitDueMs: Long) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pi = pendingRoutineWaitIntent(ctx, waitDueMs)
+        am.cancel(pi)
+
+        val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            runCatching { am.canScheduleExactAlarms() }.getOrDefault(false)
+        } else {
+            true
+        }
+
+        if (canExact) {
+            am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+        } else {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+        }
+    }
+
+    private fun cancelRoutineWaitAlarm(ctx: Context) {
+        val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        am.cancel(pendingRoutineWaitIntent(ctx, 0L))
     }
 
     private fun ensureFallbackAlarm(ctx: Context, enabled: Boolean) {
@@ -265,6 +329,18 @@ object SchedulePlanner {
                 action = ScheduleReceiver.ACTION_TICK
                 putExtra("alarm_reason", "time_boundary")
                 putExtra("boundary_ms", boundaryMs)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+    private fun pendingRoutineWaitIntent(ctx: Context, waitDueMs: Long) =
+        PendingIntent.getBroadcast(
+            ctx,
+            ROUTINE_WAIT_RC,
+            Intent(ctx, ScheduleReceiver::class.java).apply {
+                action = ScheduleReceiver.ACTION_TICK
+                putExtra("alarm_reason", "routine_wait")
+                putExtra("wait_due_ms", waitDueMs)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )

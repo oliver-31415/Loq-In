@@ -19,6 +19,8 @@
 package com.oliver.loqin.feature.blocker
 
 import androidx.core.graphics.ColorUtils
+import androidx.core.content.ContextCompat
+import android.widget.ImageView
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -50,6 +52,7 @@ import com.oliver.loqin.blocking.BlockingRuntime
 import com.oliver.loqin.data.prefs.BlockAttemptStore
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.data.prefs.LastBlockReasonStore
+import com.oliver.loqin.feature.websites.WebsiteIconCache
 import com.oliver.loqin.theme.AccentColor
 import com.oliver.loqin.ui.ThemeUtils
 import com.oliver.loqin.util.FrameworkApi34Compat
@@ -70,6 +73,8 @@ class BlockerActivity : ComponentActivity() {
     private lateinit var debugInfoButton: ImageButton
     private lateinit var btnClose: Button
     private var blockReasonSnapshot: LastBlockReasonStore.Snapshot? = null
+    private var blockerBlobDrawable: BlockerBlobDrawable? = null
+    private var iconRequestToken: Int = 0
 
     private val handler = Handler(Looper.getMainLooper())
     private var tickRunning = false
@@ -166,6 +171,7 @@ class BlockerActivity : ComponentActivity() {
         btnClose.setOnClickListener {
             handleCloseAction()
         }
+        styleBlockerArt()
         debugInfoButton.setOnClickListener { showBlockReasonInfo() }
 
         applyFromIntent(intent)
@@ -225,6 +231,7 @@ class BlockerActivity : ComponentActivity() {
 
     override fun onPause() {
         flushDelta()
+        blockerBlobDrawable?.stopAndReset()
         lastPausedAtRealtime = SystemClock.elapsedRealtime()
         hasWindowFocusNow = false
         isVisible = false
@@ -256,6 +263,165 @@ class BlockerActivity : ComponentActivity() {
         // Tracking time here would incorrectly measure "time the blocker screen was shown".
         // Keep this method only to keep the internal timestamp in sync.
         shownAt = System.currentTimeMillis()
+    }
+
+    /** The app icon on a white tile with a lock badge, over a soft blob in the accent wash. */
+    private fun styleBlockerArt() {
+        val density = resources.displayMetrics.density
+        val strong = com.oliver.loqin.ui.RuleTileStyle.strongAccent(this)
+        val page = ContextCompat.getColor(this, R.color.loqin_bg)
+        val blobColor = ColorUtils.compositeColors(
+            ColorUtils.setAlphaComponent(AccentColor.getAccentColorInt(this), 0x38),
+            page,
+        )
+        val iconTile = findViewById<View>(R.id.blocker_icon_tile)
+        val blobDrawable = BlockerBlobDrawable(
+            color = blobColor,
+            onShiftChanged = { shiftX, shiftY ->
+                iconTile?.translationX = shiftX * BLOB_ICON_FOLLOW_RATIO
+                iconTile?.translationY = shiftY * BLOB_ICON_FOLLOW_RATIO
+            },
+        )
+        blockerBlobDrawable = blobDrawable
+        findViewById<View>(R.id.blocker_blob)?.background = blobDrawable
+        attachBlockerBlobTouch(blobDrawable)
+        findViewById<ImageView>(R.id.blocker_app_icon)?.apply {
+            background = null
+            setPadding(0, 0, 0, 0)
+        }
+        findViewById<ImageView>(R.id.blocker_lock_badge)?.apply {
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.OVAL
+                setColor(strong)
+                setStroke((4 * density).toInt(), page)
+            }
+            androidx.core.widget.ImageViewCompat.setImageTintList(this, android.content.res.ColorStateList.valueOf(Color.WHITE))
+        }
+        debugInfoButton.imageTintList = android.content.res.ColorStateList.valueOf(strong)
+        btnClose.backgroundTintList = android.content.res.ColorStateList.valueOf(strong)
+        btnClose.setTextColor(if (AccentColor.prefersDarkText(strong)) Color.BLACK else Color.WHITE)
+    }
+
+    /**
+     * Forwards touches on the decorative art stage (including drags starting on the app icon) to
+     * the blob without interfering with buttons or vertical scrolling. Excluded from TalkBack via
+     * `importantForAccessibility="no"` in the layout.
+     */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun attachBlockerBlobTouch(blob: BlockerBlobDrawable) {
+        val stage = findViewById<View>(R.id.blocker_icon_stage) ?: return
+        val scroll = findViewById<android.widget.ScrollView>(R.id.blocker_scroll)
+        val touchSlop = android.view.ViewConfiguration.get(this).scaledTouchSlop.toFloat()
+        var activePointerId = android.view.MotionEvent.INVALID_POINTER_ID
+        var startX = 0f
+        var startY = 0f
+
+        stage.setOnTouchListener { v, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    if (!android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                        return@setOnTouchListener false
+                    }
+                    activePointerId = ev.getPointerId(0)
+                    startX = ev.x
+                    startY = ev.y
+                    blob.touch(ev.x - v.width * 0.5f, ev.y - v.height * 0.5f, down = true)
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val idx = ev.findPointerIndex(activePointerId)
+                    if (idx < 0) return@setOnTouchListener false
+                    val x = ev.getX(idx)
+                    val y = ev.getY(idx)
+                    val canScroll = scroll != null &&
+                        (scroll.canScrollVertically(1) || scroll.canScrollVertically(-1))
+                    if (!canScroll) {
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                    } else {
+                        val dx = kotlin.math.abs(x - startX)
+                        val dy = kotlin.math.abs(y - startY)
+                        // Horizontal drags stay with the blob; vertical drags stay with ScrollView.
+                        if (dx > touchSlop && dx > dy * 1.5f) {
+                            v.parent?.requestDisallowInterceptTouchEvent(true)
+                        }
+                    }
+                    blob.touch(x - v.width * 0.5f, y - v.height * 0.5f, down = true)
+                    true
+                }
+                android.view.MotionEvent.ACTION_POINTER_UP -> {
+                    val upIdx = ev.actionIndex
+                    if (ev.getPointerId(upIdx) == activePointerId) {
+                        val newIdx = if (upIdx == 0) 1 else 0
+                        if (newIdx < ev.pointerCount) {
+                            activePointerId = ev.getPointerId(newIdx)
+                            blob.touch(
+                                ev.getX(newIdx) - v.width * 0.5f,
+                                ev.getY(newIdx) - v.height * 0.5f,
+                                down = true,
+                            )
+                        }
+                    }
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    val idx = ev.findPointerIndex(activePointerId)
+                    val x = if (idx >= 0) ev.getX(idx) else ev.x
+                    val y = if (idx >= 0) ev.getY(idx) else ev.y
+                    activePointerId = android.view.MotionEvent.INVALID_POINTER_ID
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                    blob.touch(x - v.width * 0.5f, y - v.height * 0.5f, down = false)
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    /**
+     * One encouraging line once there's real focus time today, and a quiet way to a break while
+     * breaks remain; it opens the break sheet (limits first, Undo after), never starts one here.
+     */
+    private fun bindFocusAndBreak() {
+        val focusView = findViewById<TextView>(R.id.blocker_focus_today) ?: return
+        val focusedMs = com.oliver.loqin.data.prefs.ActiveDurationStore.todayMs(this)
+        val minutes = (focusedMs / 60_000L).toInt()
+        focusView.isVisible = minutes >= 15
+        if (focusView.isVisible) {
+            val h = minutes / 60
+            val m = minutes % 60
+            val amount = when {
+                h > 0 && m > 0 -> getString(R.string.blocked_focus_h_m_fmt, h, m)
+                h > 0 -> getString(R.string.blocked_focus_h_fmt, h)
+                else -> getString(R.string.blocked_focus_m_fmt, m)
+            }
+            focusView.text = getString(R.string.blocked_focus_today_fmt, amount)
+        }
+
+        val breakButton = findViewById<com.google.android.material.button.MaterialButton>(R.id.btn_blocker_break) ?: return
+        val profile = com.oliver.loqin.data.prefs.ProfileStore.getCurrent(this).orEmpty().trim().ifEmpty { "Default" }
+        val hasCaps = com.oliver.loqin.data.prefs.TempPauseStore.hasCaps(this, profile)
+        val left = com.oliver.loqin.data.prefs.TempPauseStore.remainingPauses(this, profile)
+        val allowed = com.oliver.loqin.data.prefs.AutomationModeStore.isButtonAllowed(this) &&
+            com.oliver.loqin.data.prefs.TempPauseStore.maxAllowedDurationMinutes(this, profile) > 0
+        breakButton.isVisible = allowed
+        if (!allowed) return
+        breakButton.text = if (hasCaps && left != Int.MAX_VALUE) {
+            resources.getQuantityString(R.plurals.blocked_break_left_fmt, left, left)
+        } else {
+            getString(R.string.blocked_break_plain)
+        }
+        val muted = ContextCompat.getColor(this, R.color.foqos_on_surface_variant)
+        breakButton.setTextColor(muted)
+        breakButton.iconTint = android.content.res.ColorStateList.valueOf(muted)
+        breakButton.setOnClickListener {
+            startActivity(
+                Intent(this, com.oliver.loqin.ui.MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                    .putExtra(com.oliver.loqin.ui.MainActivity.EXTRA_OPEN_BREAK_SHEET, true)
+            )
+            finish()
+        }
     }
 
     private fun areBlockerViewsInitialized(): Boolean =
@@ -326,15 +492,38 @@ class BlockerActivity : ComponentActivity() {
         attemptsView.isVisible = attemptsToday > 0
         if (attemptsToday > 0) {
             attemptsView.text = resources.getQuantityString(R.plurals.blocked_attempts_today, attemptsToday, attemptsToday)
-            attemptsView.setTextColor(AccentColor.getAccentColorInt(this))
+            val strong = com.oliver.loqin.ui.RuleTileStyle.strongAccent(this)
+            val wash = ColorUtils.compositeColors(ColorUtils.setAlphaComponent(strong, 0x24), ContextCompat.getColor(this, R.color.foqos_surface))
+            attemptsView.setTextColor(AccentColor.readableOn(strong, wash, Color.BLACK, 4.5))
+            attemptsView.background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = 99 * resources.displayMetrics.density
+                setColor(wash)
+            }
+            attemptsView.gravity = android.view.Gravity.CENTER
         }
+
+        // An app block names the app in the title; website / in-app blocks keep their own title
+        // and show the app beneath it.
+        val appBlock = title.isBlank() && limitMessageRes == null && label.isNotBlank()
+        if (appBlock) {
+            titleView.text = getString(R.string.blocked_title_app_fmt, label)
+            appNameView.visibility = View.GONE
+        }
+        val websiteHost = BlockerAdaptiveIcon.resolveWebsiteHost(
+            extraWebsiteHost = intent?.getStringExtra(EXTRA_WEBSITE_HOST),
+            snapshotSource = snapshot?.source,
+            websiteSourceLabel = getString(R.string.block_reason_source_website),
+            snapshotMatched = snapshot?.matched,
+        )
+        bindBlockerIcon(pkg = pkg, websiteHost = websiteHost)
+        bindFocusAndBreak()
 
         if (BuildConfig.DEBUG) {
             // Test hook: the block screen is FLAG_SECURE (black in screenshots) and UI dumps restart
             // the accessibility service, so debug builds log what the screen shows.
             android.util.Log.d(
                 "LoqInBlocker",
-                "shown pkg=$pkg title=${titleView.text} message=${messageView.text} attempts=${attemptsView.text.takeIf { attemptsView.isVisible }} task=$taskId",
+                "shown pkg=$pkg websiteHost=${websiteHost ?: "-"} title=${titleView.text} message=${messageView.text} attempts=${attemptsView.text.takeIf { attemptsView.isVisible }} task=$taskId",
             )
         }
 
@@ -353,6 +542,33 @@ class BlockerActivity : ComponentActivity() {
             }
             debugInfoButton.visibility = View.VISIBLE
         }
+    }
+
+    private fun bindBlockerIcon(pkg: String, websiteHost: String?) {
+        val iconView = findViewById<ImageView>(R.id.blocker_app_icon) ?: return
+        val surfaceColor = ContextCompat.getColor(this, R.color.foqos_surface)
+        val reqToken = ++iconRequestToken
+
+        if (!websiteHost.isNullOrBlank()) {
+            val cached = WebsiteIconCache.getCached(this, websiteHost)
+            if (cached != null) {
+                iconView.setImageDrawable(BlockerAdaptiveIcon.forWebsiteDrawable(this, cached, surfaceColor))
+            } else {
+                iconView.setImageDrawable(BlockerAdaptiveIcon.forWebsiteMonogram(this, websiteHost))
+                WebsiteIconCache.load(this, websiteHost) { loaded ->
+                    if (isFinishing || isDestroyed || iconRequestToken != reqToken) return@load
+                    iconView.setImageDrawable(BlockerAdaptiveIcon.forWebsiteDrawable(this, loaded, surfaceColor))
+                }
+            }
+            return
+        }
+
+        val rawAppIcon = pkg.takeIf { it.isNotBlank() }
+            ?.let { runCatching { packageManager.getApplicationIcon(it) }.getOrNull() }
+            ?: ContextCompat.getDrawable(this, R.drawable.app_blocking_black_24)
+        iconView.setImageDrawable(
+            rawAppIcon?.let { BlockerAdaptiveIcon.forAppDrawable(it, surfaceColor) }
+        )
     }
 
     private fun showBlockReasonInfo() {
@@ -530,6 +746,7 @@ class BlockerActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val BLOB_ICON_FOLLOW_RATIO = 0.5f
         private const val EXTRA_PKG = "pkg"
         private const val EXTRA_BRING_TO_FRONT = "bring_to_front"
         private const val EXTRA_LABEL = "label"
@@ -541,6 +758,7 @@ class BlockerActivity : ComponentActivity() {
         private const val EXTRA_POST_ACK_YOUTUBE_CLEANUP_SHORTS = "post_ack_youtube_cleanup_shorts"
         private const val EXTRA_POST_ACK_YOUTUBE_CLEANUP_MINI = "post_ack_youtube_cleanup_mini"
         private const val EXTRA_RETURN_TO_PACKAGE_ON_CLOSE = "return_to_package_on_close"
+        private const val EXTRA_WEBSITE_HOST = "website_host"
 
         //Used by [AppWatcherService] to re-show the blocker if the user swipes it away from recents.
         @Volatile
@@ -659,7 +877,8 @@ class BlockerActivity : ComponentActivity() {
             postAcknowledgeYouTubeHome: Boolean = false,
             postAcknowledgeYouTubeClose: Boolean = false,
             postAcknowledgeYouTubeCleanupShorts: Boolean = false,
-            postAcknowledgeYouTubeCleanupMini: Boolean = true
+            postAcknowledgeYouTubeCleanupMini: Boolean = true,
+            websiteHost: String? = null
         ) {
             if (!SwitchModeStore.isEnabled(context)) {
                 clearVisibilityState("show_detailed_skipped_disabled")
@@ -677,6 +896,7 @@ class BlockerActivity : ComponentActivity() {
                 if (!label.isNullOrEmpty()) putExtra(EXTRA_LABEL, label)
                 if (!title.isNullOrEmpty()) putExtra(EXTRA_TITLE, title)
                 if (!message.isNullOrEmpty()) putExtra(EXTRA_MESSAGE, message)
+                if (!websiteHost.isNullOrBlank()) putExtra(EXTRA_WEBSITE_HOST, websiteHost)
                 if (postAcknowledgeBackCount > 0) {
                     putExtra(EXTRA_POST_ACK_BACK_COUNT, postAcknowledgeBackCount)
                 }

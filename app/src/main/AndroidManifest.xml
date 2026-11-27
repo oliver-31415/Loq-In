@@ -64,6 +64,9 @@
     <!-- Explicit success haptic after NFC writes; no runtime permission is required -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Schedule phone modes: Do Not Disturb, black and white and the other Android Modes effects -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
+
     <!-- Notification runtime permission on Android 13+ -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
@@ -233,6 +236,12 @@
             android:name=".feature.schedule.LocationMapPickerActivity"
             android:exported="false"
             android:label="@string/schedules_location_map_picker_title"
+            android:parentActivityName=".feature.schedule.SchedulesActivity" />
+
+        <activity
+            android:name=".feature.schedule.RoutineEditorActivity"
+            android:exported="false"
+            android:label="@string/routine_type"
             android:parentActivityName=".feature.schedule.SchedulesActivity" />
 
         <!-- First-run onboarding flow -->
@@ -410,6 +419,11 @@
             android:exported="false" />
 
         <!-- What's new/release notes screen -->
+        <!-- Offline partner code setup -->
+        <activity android:screenOrientation="portrait"
+            android:name=".feature.partner.PartnerSetupActivity"
+            android:exported="false" />
+
         <activity android:screenOrientation="portrait"
             android:name=".feature.about.WhatsNewActivity"
             android:exported="false"
@@ -507,6 +521,11 @@
             android:name=".feature.settings.InAppRulesActivity"
             android:exported="false" />
 
+        <!-- Temporary pause limits and today's usage -->
+        <activity android:screenOrientation="portrait"
+            android:name=".feature.profiles.BreaksActivity"
+            android:exported="false" />
+
         <!-- Paired NFC tag management screen -->
         <activity android:screenOrientation="portrait"
             android:name=".feature.settings.ManagePairedTagsActivity"
@@ -581,6 +600,16 @@
             android:name=".receiver.ProtectionChangeReceiver"
             android:exported="false" />
 
+        <!-- Keeps schedule phone modes on when they are switched off outside Loq In -->
+        <receiver
+            android:name=".platform.receiver.system.PhoneModeReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.app.action.AUTOMATIC_ZEN_RULE_STATUS_CHANGED" />
+                <action android:name="android.app.action.INTERRUPTION_FILTER_CHANGED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Time-change receiver to re-evaluate schedules -->
         <receiver
             android:name=".platform.receiver.system.TimeChangeReceiver"
@@ -589,6 +618,18 @@
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.intent.action.DATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Power/battery receiver for charging and battery-level routine conditions -->
+        <receiver
+            android:name=".platform.receiver.system.PowerBatteryReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
+                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
+                <action android:name="android.intent.action.BATTERY_LOW" />
+                <action android:name="android.intent.action.BATTERY_OKAY" />
             </intent-filter>
         </receiver>
 

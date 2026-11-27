@@ -20,6 +20,7 @@ package com.oliver.loqin.data.prefs
 
 import android.content.Context
 import androidx.core.content.edit
+import com.oliver.loqin.platform.phonemode.PhoneModeController
 import com.oliver.loqin.util.getLongCompat
 
 // Persists and retrieves emergency bypass state.
@@ -28,6 +29,7 @@ object EmergencyBypassStore {
     private const val KEY_UNTIL = "emergency_bypass_until"
     private const val KEY_LAST_USED_EPOCH_DAY = "emergency_last_used_epoch_day"
     private const val KEY_FEATURE_ENABLED = "emergency_bypass_feature_enabled"
+    private const val KEY_FEATURE_PER_PROFILE_MIGRATED_V1 = "emergency_bypass_feature_per_profile_migrated_v1"
 
     // Pause/extend support
     private const val KEY_PAUSED = "emergency_bypass_paused"
@@ -62,22 +64,99 @@ object EmergencyBypassStore {
         }
     }
 
-    // Global toggle: is Emergency Unlock feature enabled at all?
-    fun isFeatureEnabled(context: Context): Boolean {
-        // default = true to match current behavior
-        return prefs(context).getBoolean(KEY_FEATURE_ENABLED, true)
+    private fun currentProfile(context: Context): String =
+        ProfileStore.getCurrent(context).orEmpty().ifBlank { "Default" }
+
+    private fun ensureFeatureMigrated(context: Context) {
+        val sp = prefs(context)
+        if (sp.getBoolean(KEY_FEATURE_PER_PROFILE_MIGRATED_V1, false)) return
+        val activeProfile = currentProfile(context)
+        val writes = PerProfilePrefKeys.planLegacyBooleanMigration(
+            activeProfile = activeProfile,
+            legacyKeys = listOf(KEY_FEATURE_ENABLED),
+            hasKey = { sp.contains(it) },
+            readBool = { k, d -> sp.getBoolean(k, d) },
+            scopedKeyFor = { profile, _ -> PerProfilePrefKeys.emergencyFeatureKey(profile) },
+        )
+        sp.edit(commit = true) {
+            writes.forEach { (k, v) -> putBoolean(k, v) }
+            putBoolean(KEY_FEATURE_PER_PROFILE_MIGRATED_V1, true)
+        }
     }
 
-    // Enable/disable the Emergency Unlock feature.
-    fun setFeatureEnabled(context: Context, enabled: Boolean) {
+    // Per-profile toggle: is Emergency Unlock enabled for the active session/profile?
+    fun isFeatureEnabled(context: Context): Boolean {
+        ensureFeatureMigrated(context)
+        ActiveSessionControlStore.effectiveSnapshot(context)?.let { return it.emergencyFeatureEnabled }
+        return isFeatureEnabled(context, currentProfile(context))
+    }
+
+    fun isFeatureEnabled(context: Context, profile: String): Boolean {
+        ensureFeatureMigrated(context)
+        return prefs(context).getBoolean(PerProfilePrefKeys.emergencyFeatureKey(profile), true)
+    }
+
+    // Enable/disable the Emergency Unlock feature for the active profile.
+    fun setFeatureEnabled(context: Context, enabled: Boolean) =
+        setFeatureEnabled(context, currentProfile(context), enabled)
+
+    fun setFeatureEnabled(context: Context, profile: String, enabled: Boolean) {
+        ensureFeatureMigrated(context)
+        val isActiveProfile =
+            PerProfilePrefKeys.sanitizeProfile(profile) == PerProfilePrefKeys.sanitizeProfile(currentProfile(context))
         prefs(context).edit {
-            putBoolean(KEY_FEATURE_ENABLED, enabled)
-            if (!enabled) {
-                // Clear any active/paused bypass when turning feature off
+            putBoolean(PerProfilePrefKeys.emergencyFeatureKey(profile), enabled)
+            if (!enabled && isActiveProfile) {
+                // Clear any active/paused bypass when turning feature off on the active profile
                 putLong(KEY_UNTIL, 0L)
                 putBoolean(KEY_PAUSED, false)
                 putLong(KEY_PAUSED_REMAINING_MS, 0L)
             }
+        }
+        if (isActiveProfile) {
+            ActiveSessionControlStore.onRecoverySettingChanged(context)
+        }
+    }
+
+    fun onProfileRemoved(context: Context, profile: String) {
+        ensureFeatureMigrated(context)
+        prefs(context).edit {
+            remove(PerProfilePrefKeys.emergencyFeatureKey(profile))
+        }
+    }
+
+    fun onProfileRenamed(context: Context, oldProfile: String, newProfile: String) {
+        ensureFeatureMigrated(context)
+        val sp = prefs(context)
+        val (writes, removals) = PerProfilePrefKeys.planProfileRename(
+            oldProfile = oldProfile,
+            newProfile = newProfile,
+            baseKeys = listOf(KEY_FEATURE_ENABLED),
+            hasKey = { sp.contains(it) },
+            readBool = { k, d -> sp.getBoolean(k, d) },
+            scopedKeyFor = { profile, _ -> PerProfilePrefKeys.emergencyFeatureKey(profile) },
+        )
+        if (writes.isEmpty() && removals.isEmpty()) return
+        sp.edit {
+            writes.forEach { (k, v) -> putBoolean(k, v) }
+            removals.forEach { remove(it) }
+        }
+    }
+
+    fun copyProfile(context: Context, fromProfile: String, toProfile: String) {
+        ensureFeatureMigrated(context)
+        val sp = prefs(context)
+        val writes = PerProfilePrefKeys.planProfileCopy(
+            fromProfile = fromProfile,
+            toProfile = toProfile,
+            baseKeys = listOf(KEY_FEATURE_ENABLED),
+            hasKey = { sp.contains(it) },
+            readBool = { k, d -> sp.getBoolean(k, d) },
+            scopedKeyFor = { profile, _ -> PerProfilePrefKeys.emergencyFeatureKey(profile) },
+        )
+        if (writes.isEmpty()) return
+        sp.edit {
+            writes.forEach { (k, v) -> putBoolean(k, v) }
         }
     }
 
@@ -113,8 +192,10 @@ object EmergencyBypassStore {
         if (!canUseToday(context)) {
             return false
         }
-        enable(context, minutes)
+        // Mark the day first: enable() lets other state read isActive(), and an unmarked day
+        // reads as yesterday's leftover and is cleared.
         markUsedToday(context)
+        enable(context, minutes)
         EmergencyUnlockCountStore.incrementToday(context)
         return true
     }
@@ -131,6 +212,8 @@ object EmergencyBypassStore {
             putBoolean(KEY_PAUSED, false)
             putLong(KEY_PAUSED_REMAINING_MS, 0L)
         }
+        // Emergency Unlock lifts schedule phone modes so calls get through; ending it restores them.
+        runCatching { PhoneModeController.sync(context) }
     }
 
     // End the emergency bypass immediately (active or paused).
@@ -140,6 +223,8 @@ object EmergencyBypassStore {
             putBoolean(KEY_PAUSED, false)
             putLong(KEY_PAUSED_REMAINING_MS, 0L)
         }
+        // Emergency Unlock lifts schedule phone modes so calls get through; ending it restores them.
+        runCatching { PhoneModeController.sync(context) }
     }
 
     // True if we are within the bypass window.

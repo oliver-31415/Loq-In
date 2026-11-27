@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Control mode -->
+    <string name="pref_mode_partner_title">Partner-Modus</string>
+    <string name="pref_mode_partner_summary">Nur ein Code von deinem Partner kann Loq In ausschalten.</string>
+    <string name="toggle_detail_mode_partner">Dein Partner hat die Codes in einer Authenticator-App auf dem Smartphone. Frag nach dem aktuellen Code, um Loq In auszuschalten. Funktioniert offline.</string>
+    <string name="pref_mixed_allow_partner_title">Partner-Code</string>
+    <string name="pref_mixed_allow_partner_summary">Ermöglicht das Ausschalten von Loq In mit einem Code von deinem Partner.</string>
+    <string name="toggle_detail_mixed_allow_partner">Wenn aktiviert, kann ein Code aus der Authenticator-App deines Partners Loq In ausschalten.</string>
+    <string name="blocking_mode_partner">Partner-Modus</string>
+    <string name="blocking_mode_partner_desc">Nur der Code deines Partners kann Loq In ausschalten</string>
+    <string name="dashboard_control_mode_partner">Partner</string>
+    <string name="blocking_mode_partner_setup_title">Richte zuerst deinen Partner ein</string>
+    <string name="blocking_mode_partner_setup_message">Im Partner-Modus kann nur ein Code vom Smartphone deines Partners den Schutz ausschalten. Richtet ihn jetzt gemeinsam ein. Bis dahin bleibt der „Deaktivieren“-Button verfügbar, damit du dich nicht aussperrst.</string>
+    <string name="blocking_mode_partner_setup_action">Partner einrichten</string>
+
+    <!-- Setup screen -->
+    <string name="partner_setup_title">Partner-Code</string>
+    <string name="partner_setup_intro">Dein Partner hat einen Code für Loq In auf dem Smartphone. Um Loq In auszuschalten, fragst du nach dem Code. Nichts geht online.</string>
+    <string name="partner_setup_name_hint">Dein Name (wird in der App deines Partners angezeigt)</string>
+    <string name="partner_setup_step1">Dein Partner öffnet eine Authenticator-App auf dem Smartphone, wie Google Authenticator, Microsoft Authenticator, Aegis oder 2FAS. Auf einem iPhone funktioniert auch die Kamera-App.</string>
+    <string name="partner_setup_step2">Dein Partner scannt diesen QR-Code, um einen neuen Code hinzuzufügen.</string>
+    <string name="partner_setup_step3">Du gibst den 6-stelligen Code ein, den die App jetzt anzeigt.</string>
+    <string name="partner_setup_warning">Scanne diesen Code nicht selbst. Jeder mit diesem Code kann Loq In ausschalten.</string>
+    <string name="partner_setup_show_key">Scannen nicht möglich? Einrichtungsschlüssel anzeigen</string>
+    <string name="partner_setup_show_key_title">Einrichtungsschlüssel anzeigen?</string>
+    <string name="partner_setup_show_key_message">Zeige diesen Schlüssel nur deinem Partner. Er wird als zeitbasierter Code in die App eingegeben. Jeder, der ihn sieht, kann Loq In ausschalten.</string>
+    <string name="partner_setup_show_key_confirm">Schlüssel anzeigen</string>
+    <string name="partner_setup_enter_code">Code deines Partners eingeben</string>
+    <string name="partner_setup_confirm_title">Code von deinem Partner</string>
+    <string name="partner_setup_confirm_message">Gib die 6 Ziffern ein, die in der App für Loq In angezeigt werden.</string>
+    <string name="partner_setup_wrong">Das stimmt nicht überein. Stelle sicher, dass auf beiden Smartphones Datum und Uhrzeit automatisch eingestellt werden, und versuche es mit dem neuesten Code erneut.</string>
+    <string name="partner_setup_done">Partner eingerichtet. Um Loq In auszuschalten, frag nach einem Code.</string>
+    <string name="partner_default_account">Partner-Code</string>
+    <string name="partner_qr_desc">QR-Code zum Scannen für deinen Partner</string>
+
+    <!-- Set up state -->
+    <string name="partner_status_title">Dein Partner hat die Codes</string>
+    <string name="partner_status_summary_fmt">In der App wird er als „%1$s“ angezeigt. Frag nach dem aktuellen Code, um Loq In auszuschalten.</string>
+    <string name="partner_replace">Neuen Partner einrichten</string>
+    <string name="partner_replace_summary">Die Codes des bisherigen Partners funktionieren nicht mehr, sobald der neue bestätigt ist.</string>
+    <string name="partner_remove">Partner entfernen</string>
+    <string name="partner_remove_summary">Die Codes funktionieren nicht mehr.</string>
+    <string name="partner_remove_title">Partner entfernen?</string>
+    <string name="partner_remove_message">Die Codes können Loq In dann nicht mehr ausschalten. Wenn der Partner-Code deine einzige Steuerung war, funktioniert der Deaktivieren-Button wieder, bis du einen neuen Partner einrichtest.</string>
+    <string name="partner_locked_hint">Solange Loq In aktiv ist, wird zum Ändern des Partners einer seiner Codes benötigt.</string>
+
+    <!-- Turning off -->
+    <string name="partner_disable_title">Frag deinen Partner nach einem Code</string>
+    <string name="partner_disable_message">Die Authenticator-App zeigt einen 6-stelligen Code für Loq In an. Er ändert sich alle 30 Sekunden.</string>
+    <string name="partner_change_title">Code vom aktuellen Partner</string>
+    <string name="partner_change_message">Um deinen Partner zu ändern, während Loq In aktiv ist, wird einer seiner Codes benötigt.</string>
+    <string name="partner_code_wrong">Falscher Code. Frag nach dem neuesten Code.</string>
+    <string name="partner_code_reused">Dieser Code wurde bereits verwendet. Warte auf den nächsten.</string>
+    <string name="partner_code_locked_fmt">Zu viele falsche Codes. Versuch es in %1$s erneut.</string>
+    <string name="partner_wait_minutes_fmt">%1$d Min.</string>
+    <string name="partner_wait_seconds_fmt">%1$d s</string>
+    <string name="partner_turned_off">Loq In ist ausgeschaltet. Der Code deines Partners hat funktioniert.</string>
+    <string name="home_choose_unlock_title">Loq In ausschalten mit</string>
+    <string name="home_choose_unlock_scan">Deinen Code scannen</string>
+    <string name="home_choose_unlock_partner">Code von deinem Partner</string>
+</resources>

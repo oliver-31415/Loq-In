@@ -40,7 +40,7 @@
     <string name="nfc_rewrite_unknown_uid">unknown UID</string>
     <string name="nfc_rewrite_waiting_expected">Ready to rewrite tag %1$s</string>
     <string name="nfc_write_locked_while_enabled">NFC tag writing is locked while Loq In is active.</string>
-    <string name="nfc_write_locked_status">Disable Loq In to write or pair a new NFC tag, or allow NFC tag writing in Mixed mode.</string>
+    <string name="nfc_write_locked_status">Disable Loq In to write or pair a new NFC tag, or allow NFC tag writing in Settings.</string>
     <string name="nfc_write_locked_button">NFC tag writing locked</string>
     <string name="nfc_not_available">NFC is not available on this device</string>
     <string name="nfc_system_disabled_button">Enable system NFC</string>
@@ -91,7 +91,9 @@
     <string name="temp_enable_duration_custom_title">Custom duration</string>
     <string name="temp_enable_duration_custom_hint">Enter minutes</string>
     <string name="temp_enable_duration_invalid">Enter minutes, max 24h.</string>
-    <string name="temp_duration_quick_presets">Quick presets</string>
+    <string name="temp_duration_quick_presets">How long?</string>
+    <string name="temp_duration_more_options">More options</string>
+    <string name="temp_duration_unit_hour">hour</string>
     <string name="temp_duration_preset_minutes">%1$dm</string>
     <string name="temp_duration_apply">Set for %1$s</string>
     <string name="nfc_time_5_min">5 minutes</string>

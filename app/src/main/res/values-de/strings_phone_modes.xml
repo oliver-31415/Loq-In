@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_modes_title">Smartphone-Modi</string>
+    <string name="phone_modes_subtitle_fmt">Android schaltet diese ein, solange der Schutz dieses Zeitplans aktiv ist. Zum vorzeitigen Beenden brauchst du %1$s, genau wie zum Ausschalten des Schutzes.</string>
+    <string name="phone_modes_unlock_nfc">deinen NFC-Tag</string>
+    <string name="phone_modes_unlock_qr">deinen QR-Code</string>
+    <string name="phone_modes_unlock_barcode">deinen Barcode</string>
+    <string name="phone_modes_unlock_generic">deine Entsperrmethode</string>
+    <string name="phone_modes_older_android">Schwarzweiß und die anderen Bildschirmmodi erfordern Android 15.</string>
+    <string name="phone_modes_dnd">Bitte nicht stören</string>
+    <string name="phone_modes_grayscale">Schwarzweiß</string>
+    <string name="phone_modes_dark">Dunkles Design</string>
+    <string name="phone_modes_dim_wallpaper">Hintergrund abdunkeln</string>
+    <string name="phone_modes_hide_aod">Kein Always-on-Display</string>
+    <string name="phone_modes_access_needed">Loq In benötigt Zugriff auf „Bitte nicht stören“, um diese einzuschalten.</string>
+    <string name="phone_modes_access_allow">Zulassen</string>
+    <string name="phone_modes_row_more_fmt">%1$s +%2$d</string>
+    <string name="phone_modes_rule_name">Loq In</string>
+    <string name="phone_modes_rule_trigger_fmt">Während „%1$s“ läuft</string>
+</resources>

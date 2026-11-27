@@ -22,7 +22,13 @@ import android.content.Context
 import android.content.Intent
 import androidx.core.content.edit
 import com.oliver.loqin.util.AppBlockSafety
+import android.content.ComponentName
+import android.service.quicksettings.TileService
+import com.oliver.loqin.feature.widget.ActiveTimerWidgetProvider
+import com.oliver.loqin.platform.tile.LoqInTileService
 import com.oliver.loqin.util.PersistentStatusNotifier
+import com.oliver.loqin.widget.NextScheduleWidgetProvider
+import com.oliver.loqin.widget.QuickActionReceiver
 
 // Persists and retrieves profile state.
 object ProfileStore {
@@ -99,6 +105,8 @@ object ProfileStore {
             remove(keyBlocked(name))
             remove(keyAllowed(name))
             remove(keyDescription(name))
+            remove(keyAutoBlockNewApps(name))
+            remove(keyAutoBlockKnownApps(name))
         }
 
         DomainBlockStore.onProfileRemoved(context, name)
@@ -113,7 +121,10 @@ object ProfileStore {
         DomainVisitLimitStore.onProfileRemoved(context, name)
         PauseRuleStore.onProfileRemoved(context, name)
         ProfileLimitKeys.onProfileRemoved(context, name)
-        PersistentStatusNotifier.refresh(context)
+        AutomationModeStore.onProfileRemoved(context, name)
+        EmergencyBypassStore.onProfileRemoved(context, name)
+        NotificationBlockStore.onProfileRemoved(context, name)
+        notifyProfileChanged(context)
     }
 
     // Renames a profile.
@@ -141,6 +152,13 @@ object ProfileStore {
             emptySet()
         }
         val oldDescription = sp.getString(keyDescription(old), "").orEmpty()
+        val hasOldAutoBlock = sp.contains(keyAutoBlockNewApps(old))
+        val oldAutoBlock = sp.getBoolean(keyAutoBlockNewApps(old), false)
+        val oldAutoBlockKnown = try {
+            sp.getStringSet(keyAutoBlockKnownApps(old), null)
+        } catch (_: ClassCastException) {
+            null
+        }
 
         set.remove(old)
         set.add(new)
@@ -154,9 +172,17 @@ object ProfileStore {
             } else {
                 putString(keyDescription(new), oldDescription)
             }
+            if (hasOldAutoBlock) {
+                putBoolean(keyAutoBlockNewApps(new), oldAutoBlock)
+            }
+            if (oldAutoBlockKnown != null) {
+                putStringSet(keyAutoBlockKnownApps(new), oldAutoBlockKnown)
+            }
             remove(keyBlocked(old))
             remove(keyAllowed(old))
             remove(keyDescription(old))
+            remove(keyAutoBlockNewApps(old))
+            remove(keyAutoBlockKnownApps(old))
             if (getCurrent(context) == old) {
                 putString(KEY_CURRENT, new)
             }
@@ -174,7 +200,10 @@ object ProfileStore {
         DomainVisitLimitStore.onProfileRenamed(context, old, new)
         PauseRuleStore.onProfileRenamed(context, old, new)
         ProfileLimitKeys.onProfileRenamed(context, old, new)
-        PersistentStatusNotifier.refresh(context)
+        AutomationModeStore.onProfileRenamed(context, old, new)
+        EmergencyBypassStore.onProfileRenamed(context, old, new)
+        NotificationBlockStore.onProfileRenamed(context, old, new)
+        notifyProfileChanged(context)
         return true
     }
 
@@ -218,11 +247,28 @@ object ProfileStore {
         val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val all = getProfiles(context)
         if (name in all) {
+            val oldProfile = sp.getString(KEY_CURRENT, null)
+            if (oldProfile != name && ActiveSessionControlStore.isSessionActive(context)) {
+                ActiveSessionControlStore.onProfileSwitched(context, oldProfile, name)
+            }
             sp.edit { putString(KEY_CURRENT, name) }
-            PersistentStatusNotifier.refresh(context)
+            notifyProfileChanged(context)
             return true
         }
         return false
+    }
+
+    fun notifyProfileChanged(context: Context) {
+        PersistentStatusNotifier.refresh(context)
+        runCatching { ActiveTimerWidgetProvider.updateAll(context) }
+        runCatching { NextScheduleWidgetProvider.refreshAll(context) }
+        runCatching { QuickActionReceiver.refreshWidgets(context) }
+        runCatching {
+            TileService.requestListeningState(
+                context,
+                ComponentName(context, LoqInTileService::class.java),
+            )
+        }
     }
 
     private fun getRawBlockedForProfile(context: Context, profile: String): Set<String> {

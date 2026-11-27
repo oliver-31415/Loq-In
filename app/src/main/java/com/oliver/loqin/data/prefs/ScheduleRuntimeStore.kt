@@ -268,6 +268,121 @@ object ScheduleRuntimeStore {
         }
     }
 
+    // Routines: whether the phone was last seen inside each routine place (geofence state),
+    // whether the routine's conditions matched on the last evaluation, and the persisted
+    // step-execution cursor (wait deadlines, undo snapshot, last run timestamp).
+    private const val KEY_PLACE_INSIDE_PREFIX = "routine_place_inside_" // + scheduleId (+ "_" + condId) -> bool
+    private const val KEY_ROUTINE_MATCHING_PREFIX = "routine_matching_" // + scheduleId -> bool
+    private const val KEY_ROUTINE_EXEC_PREFIX = "routine_exec_" // + scheduleId -> JSON
+
+    private fun placeInsideKey(scheduleId: Int, condId: String?): String =
+        if (condId.isNullOrBlank() || condId == RoutineLogic.LEGACY_PLACE_ID) {
+            KEY_PLACE_INSIDE_PREFIX + scheduleId
+        } else {
+            "${KEY_PLACE_INSIDE_PREFIX}${scheduleId}_$condId"
+        }
+
+    fun isPlaceInside(ctx: Context, scheduleId: Int, condId: String? = null): Boolean =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(placeInsideKey(scheduleId, condId), false)
+
+    fun setPlaceInside(ctx: Context, scheduleId: Int, inside: Boolean, condId: String? = null) {
+        val key = placeInsideKey(scheduleId, condId)
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            if (inside) putBoolean(key, true)
+            else remove(key)
+        }
+    }
+
+    fun clearAllPlaceStates(ctx: Context, scheduleId: Int) {
+        val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val exact = KEY_PLACE_INSIDE_PREFIX + scheduleId
+        val prefix = "${KEY_PLACE_INSIDE_PREFIX}${scheduleId}_"
+        val matchingKeys = sp.all.keys.filter { it == exact || it.startsWith(prefix) }
+        if (matchingKeys.isEmpty()) return
+        sp.edit { matchingKeys.forEach { remove(it) } }
+    }
+
+    fun isRoutineMatching(ctx: Context, scheduleId: Int): Boolean =
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ROUTINE_MATCHING_PREFIX + scheduleId, false)
+
+    fun setRoutineMatching(ctx: Context, scheduleId: Int, matching: Boolean) {
+        val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        if (sp.getBoolean(KEY_ROUTINE_MATCHING_PREFIX + scheduleId, false) == matching) return
+        sp.edit {
+            if (matching) putBoolean(KEY_ROUTINE_MATCHING_PREFIX + scheduleId, true)
+            else remove(KEY_ROUTINE_MATCHING_PREFIX + scheduleId)
+        }
+    }
+
+    fun getRoutineExecState(ctx: Context, scheduleId: Int): RoutineExecutionState {
+        val raw = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ROUTINE_EXEC_PREFIX + scheduleId, null)
+        return RoutineSpecJson.execStateFromJson(raw)
+    }
+
+    fun setRoutineExecState(ctx: Context, scheduleId: Int, state: RoutineExecutionState) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            putString(KEY_ROUTINE_EXEC_PREFIX + scheduleId, RoutineSpecJson.execStateToJson(state))
+        }
+    }
+
+    fun clearRoutineExecState(ctx: Context, scheduleId: Int) {
+        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+            remove(KEY_ROUTINE_EXEC_PREFIX + scheduleId)
+            remove(KEY_ROUTINE_MATCHING_PREFIX + scheduleId)
+        }
+    }
+
+    fun getRoutineLastRunMs(ctx: Context, scheduleId: Int): Long =
+        getRoutineExecState(ctx, scheduleId).lastRunMs
+
+    fun isRoutineActiveOrWaiting(ctx: Context, scheduleId: Int): Boolean {
+        val st = getRoutineExecState(ctx, scheduleId)
+        return st.active || st.isWaiting
+    }
+
+    /**
+     * Earliest pending [RoutineExecutionState.waitUntilMs] across all routines (enabled ones, plus
+     * any routine mid-wait from a manual "Run now" or end-step wait). Returns null if none waiting.
+     */
+    fun earliestRoutineWaitMs(ctx: Context, allowedScheduleIds: Set<Int>): Long? {
+        val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        var best: Long? = null
+        for ((key, value) in sp.all) {
+            if (!key.startsWith(KEY_ROUTINE_EXEC_PREFIX)) continue
+            val id = key.removePrefix(KEY_ROUTINE_EXEC_PREFIX).toIntOrNull() ?: continue
+            val raw = value as? String ?: continue
+            val st = RoutineSpecJson.execStateFromJson(raw)
+            if (!st.isWaiting) continue
+            // Allow enabled routines, active end-step waits, and manual test waits.
+            if (id !in allowedScheduleIds && st.phase != RoutinePhase.RUNNING_END && !st.lastRunWasManual) continue
+            val due = st.waitUntilMs
+            if (due > 0L && (best == null || due < best!!)) {
+                best = due
+            }
+        }
+        return best
+    }
+
+    /** Shifts all pending routine Wait deadlines by [deltaMs] when the device clock jumps. */
+    fun shiftRoutineWaitDeadlines(ctx: Context, deltaMs: Long) {
+        if (deltaMs == 0L) return
+        val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val updates = mutableMapOf<String, String>()
+        for ((key, value) in sp.all) {
+            if (!key.startsWith(KEY_ROUTINE_EXEC_PREFIX)) continue
+            val raw = value as? String ?: continue
+            val st = RoutineSpecJson.execStateFromJson(raw)
+            if (st.waitUntilMs <= 0L) continue
+            val shifted = st.copy(waitUntilMs = (st.waitUntilMs + deltaMs).coerceAtLeast(1L))
+            updates[key] = RoutineSpecJson.execStateToJson(shifted)
+        }
+        if (updates.isEmpty()) return
+        sp.edit(commit = true) {
+            for ((k, v) in updates) putString(k, v)
+        }
+    }
+
     private const val KEY_CONN_ARMED_PREFIX = "conn_armed_"
 
     fun isConnArmed(ctx: Context, scheduleId: Int): Boolean {
@@ -299,7 +414,16 @@ object ScheduleRuntimeStore {
             ?: sp.getIntCompat(KEY_MANUAL_OVERRIDE_SCHEDULE_ID, -1).takeIf { it >= 0 }
             ?: sp.getIntCompat(KEY_ACTIVE_RANGE_SCHEDULE_ID, -1).takeIf { it >= 0 }
         val clearManualOff = manualOffActive && editedScheduleId != null && editedScheduleId == manualOffOwner
-        if (firedKeys.isEmpty() && !clearManualOff) return
+
+        // If an edited routine had a pending Wait step, cancel the stale wait cursor so the updated
+        // steps evaluate freshly, while preserving lastRunMs and active/undo state.
+        val editedRoutineState = editedScheduleId?.let { id ->
+            val st = getRoutineExecState(ctx, id)
+            if (st.isWaiting) st.copy(phase = RoutinePhase.IDLE, nextStepIndex = 0, waitUntilMs = 0L, lastRunWasManual = false)
+            else null
+        }
+
+        if (firedKeys.isEmpty() && !clearManualOff && editedRoutineState == null) return
         sp.edit {
             for (k in firedKeys) remove(k)
             if (clearManualOff) {
@@ -308,6 +432,9 @@ object ScheduleRuntimeStore {
                 remove(KEY_MANUAL_SCHEDULE_PAUSE_ACTIVE)
                 remove(KEY_MANUAL_SCHEDULE_PAUSE_SCHEDULE_ID)
                 remove(KEY_MANUAL_DISABLE_MS)
+            }
+            if (editedRoutineState != null) {
+                putString(KEY_ROUTINE_EXEC_PREFIX + editedScheduleId, RoutineSpecJson.execStateToJson(editedRoutineState))
             }
         }
     }

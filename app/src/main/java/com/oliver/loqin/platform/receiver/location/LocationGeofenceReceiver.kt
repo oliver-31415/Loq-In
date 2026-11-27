@@ -50,11 +50,14 @@ class LocationGeofenceReceiver : BroadcastReceiver() {
 
         val geofences = event.triggeringGeofences ?: return
         for (geofence in geofences) {
-            val scheduleId = LocationTriggerMonitor.scheduleIdFromRequestId(geofence.requestId) ?: continue
+            val (scheduleId, condId) = LocationTriggerMonitor.parseRequestId(geofence.requestId) ?: continue
             ctx.sendBroadcast(
                 Intent(ctx, ScheduleReceiver::class.java).apply {
                     action = ScheduleReceiver.ACTION_TICK
                     putExtra(ScheduleReceiver.EXTRA_LOCATION_SCHEDULE_ID, scheduleId)
+                    if (condId != null) {
+                        putExtra(ScheduleReceiver.EXTRA_LOCATION_CONDITION_ID, condId)
+                    }
                     putExtra(ScheduleReceiver.EXTRA_LOCATION_TRANSITION, transition)
                     putExtra("location_request_id", geofence.requestId)
                 }

@@ -209,3 +209,106 @@ internal val FIREFOX_COMPOSE_EDITING_VIEW_IDS = listOf("ADDRESSBAR_SEARCH_BOX", 
 internal val FIREFOX_COMPOSE_EDITING_TAGS = listOf("addressbar_search_box", "addressbar_edit_mode")
 
 internal val FIREFOX_COMPOSE_URL_TAGS = listOf("addressbar_url_box")
+
+internal const val FIREFOX_INTENT_RECEIVER_ACTIVITY = "org.mozilla.fenix.IntentReceiverActivity"
+
+internal const val FIREFOX_FOCUS_INTENT_RECEIVER_ACTIVITY =
+    "org.mozilla.focus.activity.IntentReceiverActivity"
+
+internal data class BrowserSafeRedirectTarget(
+    val uri: String,
+    val componentClassName: String? = null,
+)
+
+internal data class WebsiteBlockActionPlan(
+    val backCount: Int,
+    val deferNavigationUntilAcknowledge: Boolean,
+    val returnToPackageOnClose: Boolean,
+    val prePopupPhoneHome: Boolean,
+)
+
+/**
+ * Ordered safe-page redirect intents for a browser package.
+ *
+ * Chromium-based browsers declare an `<intent-filter>` for the `about:` scheme and handle an
+ * implicit `ACTION_VIEW about:blank` directly. Firefox/Fenix does not declare an `about:` filter,
+ * so implicit `about:blank` fails with `ActivityNotFoundException`; targeting its exported
+ * `IntentReceiverActivity` explicitly routes `about:blank` through `TabIntentProcessor`
+ * (`selectOrAddTab`), switching the active tab to a reusable blank tab on the first block.
+ * Channel Home deep links (`fenix://home`, etc.) are kept as a fallback in case a fork or future
+ * build stops accepting explicit `IntentReceiverActivity` `about:blank` intents (and tried first
+ * when [preferFallback] is set on a follow-up retry).
+ */
+internal fun browserSafeRedirectTargets(
+    pkg: String,
+    preferFallback: Boolean = false,
+): List<BrowserSafeRedirectTarget> {
+    val implicit = listOf(
+        BrowserSafeRedirectTarget("about:blank"),
+        BrowserSafeRedirectTarget("about:home"),
+    )
+    if (!isFirefoxFamily(pkg)) {
+        return implicit
+    }
+    if (pkg == "org.mozilla.focus") {
+        val focusReceiver = BrowserSafeRedirectTarget(
+            uri = "about:blank",
+            componentClassName = FIREFOX_FOCUS_INTENT_RECEIVER_ACTIVITY,
+        )
+        return if (preferFallback) {
+            listOf(focusReceiver) + implicit
+        } else {
+            implicit + focusReceiver
+        }
+    }
+
+    val receiverBlank = BrowserSafeRedirectTarget(
+        uri = "about:blank",
+        componentClassName = FIREFOX_INTENT_RECEIVER_ACTIVITY,
+    )
+    val deepLinks = when (pkg) {
+        "org.mozilla.firefox", "org.mozilla.fennec_fdroid" ->
+            listOf(BrowserSafeRedirectTarget("fenix://home"))
+
+        "org.mozilla.firefox_beta" ->
+            listOf(BrowserSafeRedirectTarget("fenix-beta://home"))
+
+        "org.mozilla.fenix" ->
+            listOf(BrowserSafeRedirectTarget("fenix-nightly://home"))
+
+        "net.waterfox.android.release" ->
+            listOf(
+                BrowserSafeRedirectTarget("fenix://home"),
+                BrowserSafeRedirectTarget("waterfox://home"),
+            )
+
+        else ->
+            listOf(BrowserSafeRedirectTarget("fenix://home"))
+    }
+    return if (preferFallback) {
+        deepLinks + receiverBlank + implicit
+    } else {
+        implicit + receiverBlank + deepLinks
+    }
+}
+
+internal fun resolveWebsiteBlockActionPlan(redirected: Boolean): WebsiteBlockActionPlan {
+    return if (redirected) {
+        WebsiteBlockActionPlan(
+            backCount = 0,
+            deferNavigationUntilAcknowledge = false,
+            returnToPackageOnClose = true,
+            prePopupPhoneHome = false,
+        )
+    } else {
+        // When no safe-page redirect succeeded, attempt a single BACK while the browser is still
+        // foreground (to step off the blocked page when tab history exists) before bouncing to
+        // Home, and never return to the un-redirected browser on Close.
+        WebsiteBlockActionPlan(
+            backCount = 1,
+            deferNavigationUntilAcknowledge = false,
+            returnToPackageOnClose = false,
+            prePopupPhoneHome = true,
+        )
+    }
+}

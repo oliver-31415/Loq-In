@@ -9,10 +9,7 @@
     <string name="schedules_next_title">Nächster Zeitplan</string>
     <string name="schedules_next_at">Nächster Zeitplan: %1$s</string>
     <string name="schedules_next_none">Kein kommender Zeitplan</string>
-    <string name="schedules_next_inactive_control_mode">Inaktiv — der Steuerungsmodus blockiert Zeitpläne</string>
-    <string name="schedules_empty_title">Noch keine Zeitpläne</string>
-    <string name="schedules_empty_body">Füge einen Zeit-, WLAN-, Bluetooth- oder Standort-Zeitplan hinzu, um den Schutz automatisch ein- oder auszuschalten.</string>
-    <string name="empty_action_add_first_schedule">Ersten Zeitplan hinzufügen</string>
+    <string name="schedules_next_inactive_control_mode">Inaktiv — Zeitpläne sind in der Steuerung deaktiviert</string>
 
     <!-- ====================================================== -->
     <!-- Rules hub shortcut -->
@@ -100,10 +97,8 @@
         <item quantity="other">%1$d Zeitpläne löschen?</item>
     </plurals>
     <string name="schedules_disabled_title">Zeitpläne sind deaktiviert</string>
-    <string name="schedules_disabled_body">Der aktuelle Steuerungsmodus erlaubt keine Zeitplan-Automationen. Bestehende Zeitpläne bleiben sichtbar, werden aber erst ausgeführt, wenn du den Zeitplan-Modus aktivierst oder im gemischten Modus den Zeitplan-Kanal erlaubst.</string>
-    <string name="schedules_disabled_footer_mode">Aktueller Steuerungsmodus: %1$s</string>
-    <string name="schedules_disabled_footer_mixed_off">Aktueller Steuerungsmodus: %1$s - Zeitplan-Kanal: aus</string>
-    <string name="schedules_disabled_action_open_controls">Schutzsteuerung öffnen</string>
+    <string name="schedules_disabled_body">Zeitpläne sind in der Steuerung deaktiviert. Bestehende Zeitpläne bleiben sichtbar, werden aber erst ausgeführt, wenn du Zeitpläne aktivierst.</string>
+    <string name="schedules_disabled_action_turn_on">Zeitpläne aktivieren</string>
     <string name="schedules_subtitle_fmt">%1$s - %2$s</string>
     <string name="schedules_label_value_fmt">%1$s: %2$s</string>
     <string name="schedules_label_value_multiline_fmt">%1$s\n%2$s</string>
@@ -309,7 +304,7 @@
     <string name="schedules_test_result_waiting">wartet auf die Bedingung</string>
     <string name="schedules_test_result_schedule_disabled">Zeitplan ist deaktiviert</string>
     <string name="schedules_test_result_permission_missing">erforderliche Berechtigung fehlt</string>
-    <string name="schedules_test_result_control_mode">durch den aktuellen Kontrollmodus blockiert</string>
+    <string name="schedules_test_result_control_mode">blockiert, da Zeitpläne in der Steuerung deaktiviert sind</string>
     <string name="schedules_test_result_nfc_lock">Deaktivieren wäre blockiert, weil NFC erforderlich ist</string>
     <string name="schedules_test_result_emergency">während des Notfallmodus blockiert</string>
     <string name="schedules_test_result_temp_override">würde den Basiszustand des Zeitplans aktualisieren; die temporäre Aktion bleibt aktiv</string>

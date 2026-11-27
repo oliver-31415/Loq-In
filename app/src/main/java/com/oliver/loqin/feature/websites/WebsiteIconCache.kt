@@ -97,8 +97,8 @@ object WebsiteIconCache {
         }
     }
 
-    fun placeholder(context: Context, host: String): Drawable {
-        val size = 96
+    fun placeholder(context: Context, host: String, fullBleed: Boolean = false): Drawable {
+        val size = 192
         val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         val density = context.resources.displayMetrics.density
@@ -107,7 +107,11 @@ object WebsiteIconCache {
             color = monogramColor(host)
         }
         val rect = RectF(0f, 0f, size.toFloat(), size.toFloat())
-        canvas.drawRoundRect(rect, 22f * density, 22f * density, bg)
+        if (fullBleed) {
+            canvas.drawRect(rect, bg)
+        } else {
+            canvas.drawRoundRect(rect, 22f * density, 22f * density, bg)
+        }
 
         val letter = host.trim().lowercase().firstOrNull()?.uppercaseChar()?.toString() ?: "?"
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -119,7 +123,7 @@ object WebsiteIconCache {
         val baseline = size / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
         canvas.drawText(letter, size / 2f, baseline, textPaint)
 
-        return BitmapDrawable(context.resources, bitmap)
+        return MonogramDrawable(context.resources, bitmap, host)
     }
 
     private fun key(host: String): String? {
@@ -133,7 +137,7 @@ object WebsiteIconCache {
     private fun fetchRemote(context: Context, key: String, host: String): Drawable? {
         if (!failedHosts.add(key)) return null
         val sources = listOf(
-            "https://www.google.com/s2/favicons?domain=$key&sz=64",
+            "https://www.google.com/s2/favicons?domain=$key&sz=128",
             "https://icons.duckduckgo.com/ip3/$key.ico",
         )
         for (url in sources) {
@@ -167,8 +171,8 @@ object WebsiteIconCache {
         return runCatching {
             val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
             if (raw.width <= 0 || raw.height <= 0) return null
-            if (raw.width == 96 && raw.height == 96) return raw
-            Bitmap.createScaledBitmap(raw, 96, 96, true).also {
+            if (raw.width == 192 && raw.height == 192) return raw
+            Bitmap.createScaledBitmap(raw, 192, 192, true).also {
                 if (it !== raw) raw.recycle()
             }
         }.getOrNull()
@@ -193,7 +197,7 @@ object WebsiteIconCache {
         runCatching { FileOutputStream(diskFile(context, key)).use { it.write(bytes) } }
     }
 
-    private fun monogramColor(host: String): Int {
+    fun monogramColor(host: String): Int {
         val palette = intArrayOf(
             0xFFE57373.toInt(), 0xFF64B5F6.toInt(), 0xFF81C784.toInt(),
             0xFFFFB74D.toInt(), 0xFFBA68C8.toInt(), 0xFF4DD0E1.toInt(),
@@ -202,4 +206,10 @@ object WebsiteIconCache {
         val idx = (host.lowercase().hashCode() and 0x7FFFFFFF) % palette.size
         return palette[idx]
     }
+
+    class MonogramDrawable(
+        resources: android.content.res.Resources,
+        bitmap: Bitmap,
+        val host: String,
+    ) : BitmapDrawable(resources, bitmap)
 }

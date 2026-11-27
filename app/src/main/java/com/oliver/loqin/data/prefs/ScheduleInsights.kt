@@ -55,6 +55,8 @@ object ScheduleInsights {
         val enabled = schedules.filter {
             it.enabled &&
                 !it.isLocationSchedule() &&
+                // A routine's window is only one of its conditions, so it is no fixed overlap.
+                !it.routine &&
                 it.profile.isNotBlank()
         }
         val out = mutableListOf<Overlap>()
@@ -78,7 +80,7 @@ object ScheduleInsights {
         val nowCal = Calendar.getInstance()
         val events = mutableListOf<TimelineEvent>()
 
-        for (schedule in schedules.filter { it.enabled && !it.isLocationSchedule() }) {
+        for (schedule in schedules.filter { it.enabled && !it.isLocationSchedule() && !it.routine }) {
             for (offsetDays in 0..1) {
                 val day = Calendar.getInstance().apply {
                     timeInMillis = nowCal.timeInMillis
@@ -110,7 +112,7 @@ object ScheduleInsights {
     }
 
     fun isActiveNow(schedule: ScheduleStore.Schedule, now: Calendar = Calendar.getInstance()): Boolean {
-        if (!schedule.enabled || schedule.isLocationSchedule()) {
+        if (!schedule.enabled || schedule.isLocationSchedule() || schedule.routine) {
             return false
         }
         if (isRangeLike(schedule)) {

@@ -22,8 +22,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import com.oliver.loqin.blocking.BlockingRuntime
+import com.oliver.loqin.data.prefs.SchedulePlanner
 import com.oliver.loqin.data.prefs.SwitchModeStore
 import com.oliver.loqin.platform.receiver.location.LocationTriggerMonitor
+import com.oliver.loqin.platform.receiver.schedule.ScheduleReceiver
 import com.oliver.loqin.util.ProtectionChangeGate
 import com.oliver.loqin.util.PersistentStatusNotifier
 import com.oliver.loqin.util.ProtectionStatusNotifier
@@ -41,8 +43,19 @@ class PostUpdateReceiver : BroadcastReceiver() {
 
         val appContext = ctx.applicationContext
         runCatching { LocationTriggerMonitor.ensureStarted(appContext) }
-        // Alarms do not survive an app update; apply overdue changes and re-arm the next one.
+        runCatching { PowerBatteryMonitor.ensureStarted(appContext) }
+        // Alarms do not survive an app update; apply overdue changes and re-arm schedule/wait alarms.
         runCatching { ProtectionChangeGate.applyDueChanges(appContext) }
+        runCatching { SchedulePlanner.updateNextAlarm(appContext) }
+        runCatching { SchedulePlanner.notifyNextChanged(appContext) }
+        runCatching {
+            appContext.sendBroadcast(
+                Intent(appContext, ScheduleReceiver::class.java).apply {
+                    action = ScheduleReceiver.ACTION_TICK
+                    putExtra("alarm_reason", "app_updated")
+                }
+            )
+        }
         if (SwitchModeStore.isEnabled(appContext)) {
             runCatching { BlockingRuntime.ensureRunning(appContext) }
         }

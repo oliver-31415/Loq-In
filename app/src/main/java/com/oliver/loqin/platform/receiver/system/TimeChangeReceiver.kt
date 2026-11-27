@@ -26,6 +26,7 @@ import android.util.Log
 import com.oliver.loqin.data.prefs.ClockShiftGuard
 import com.oliver.loqin.data.prefs.SchedulePlanner
 import com.oliver.loqin.platform.receiver.schedule.ScheduleReceiver
+import com.oliver.loqin.security.PartnerCodeStore
 
 class TimeChangeReceiver : BroadcastReceiver() {
 
@@ -41,6 +42,8 @@ class TimeChangeReceiver : BroadcastReceiver() {
 
         // First, so breaks, Emergency Unlock and queued changes keep their real length.
         runCatching { ClockShiftGuard.reconcile(ctx) }
+        // Saves the partner code's monotonic "latest time" mark before a clock trick and reboot.
+        runCatching { PartnerCodeStore.noteTime(ctx) }
 
         if (BuildConfig.DEBUG) Log.d(TAG, "time change event: $action -> replan next alarm")
         runCatching { SchedulePlanner.updateNextAlarm(ctx) }

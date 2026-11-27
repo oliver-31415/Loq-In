@@ -85,7 +85,7 @@ object WifiTriggerMonitor {
             syncExecutor.execute {
                 val active = runCatching {
                     ScheduleStore.getAll(ctx).any { schedule ->
-                        schedule.enabled && !schedule.wifiSsid.isNullOrBlank()
+                        schedule.enabled && schedule.hasWifiCondition()
                     }
                 }.getOrNull()
 

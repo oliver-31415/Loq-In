@@ -9,10 +9,7 @@
     <string name="schedules_next_title">Next schedule</string>
     <string name="schedules_next_at">Next schedule: %1$s</string>
     <string name="schedules_next_none">No upcoming schedule</string>
-    <string name="schedules_next_inactive_control_mode">Inactive — control mode blocks schedules</string>
-    <string name="schedules_empty_title">No schedules yet</string>
-    <string name="schedules_empty_body">Add a time, Wi‑Fi, Bluetooth or location schedule to turn protection on or off automatically.</string>
-    <string name="empty_action_add_first_schedule">Add first schedule</string>
+    <string name="schedules_next_inactive_control_mode">Inactive — Schedules are off in Controls</string>
 
     <!-- ====================================================== -->
     <!-- Rules hub shortcut -->
@@ -100,10 +97,8 @@
         <item quantity="other">Delete %1$d schedules?</item>
     </plurals>
     <string name="schedules_disabled_title">Schedules are disabled</string>
-    <string name="schedules_disabled_body">The current control mode does not allow schedule automations. Existing schedules stay visible, but they won’t run until you enable Schedule mode or allow the Schedule channel in Mixed mode.</string>
-    <string name="schedules_disabled_footer_mode">Current control mode: %1$s</string>
-    <string name="schedules_disabled_footer_mixed_off">Current control mode: %1$s - Schedule channel: off</string>
-    <string name="schedules_disabled_action_open_controls">Open Protection controls</string>
+    <string name="schedules_disabled_body">Schedules are switched off in Controls. Existing schedules stay visible, but they won’t run until you turn Schedules on.</string>
+    <string name="schedules_disabled_action_turn_on">Turn on schedules</string>
     <string name="schedules_subtitle_fmt">%1$s - %2$s</string>
     <string name="schedules_label_value_fmt">%1$s: %2$s</string>
     <string name="schedules_label_value_multiline_fmt">%1$s\n%2$s</string>
@@ -309,7 +304,7 @@
     <string name="schedules_test_result_waiting">waiting for the condition</string>
     <string name="schedules_test_result_schedule_disabled">schedule is disabled</string>
     <string name="schedules_test_result_permission_missing">required permission is missing</string>
-    <string name="schedules_test_result_control_mode">blocked by the current control mode</string>
+    <string name="schedules_test_result_control_mode">blocked because Schedules are off in Controls</string>
     <string name="schedules_test_result_nfc_lock">disable would be blocked because NFC is required</string>
     <string name="schedules_test_result_emergency">blocked while Emergency Bypass is active</string>
     <string name="schedules_test_result_temp_override">would update the schedule base state; the temporary action stays active</string>

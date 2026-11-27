@@ -25,6 +25,7 @@ import androidx.core.content.edit
 import com.oliver.loqin.R
 import com.oliver.loqin.blocking.BlockingRuntime
 import com.oliver.loqin.feature.widget.ActiveTimerWidgetProvider
+import com.oliver.loqin.platform.phonemode.PhoneModeController
 import com.oliver.loqin.util.ManagedDevicePolicyHelper
 import com.oliver.loqin.util.PersistentStatusNotifier
 import com.oliver.loqin.util.getLongCompat
@@ -241,6 +242,7 @@ object SwitchModeStore {
         val baseBefore = sp.getBoolean(KEY_ENABLED, false)
         val now = System.currentTimeMillis()
         val hadActiveTempEnable = sp.getLongCompat(KEY_TEMP_ENABLE_UNTIL, 0L) > now
+        val sessionWasActive = baseBefore || hadActiveTempEnable || currentlyEnabled
         val profileBeforeTempEnable = if (hadActiveTempEnable) sp.getString(KEY_PROFILE_BEFORE_TEMP_ENABLE, null) else null
 
         sp.edit {
@@ -254,6 +256,11 @@ object SwitchModeStore {
         }
 
         val effectiveAfter = isEnabled(ctx)
+        if (!sessionWasActive && effectiveAfter) {
+            ActiveSessionControlStore.onSessionStarted(ctx)
+        } else if (!enabled) {
+            ActiveSessionControlStore.onSessionEnded(ctx)
+        }
         if (!baseBefore && enabled && !currentlyEnabled && effectiveAfter) {
             startNewLimitSession(ctx)
         }
@@ -331,6 +338,7 @@ object SwitchModeStore {
 
         val sp = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val baseBefore = sp.getBoolean(KEY_ENABLED, false)
+        val sessionWasActive = baseBefore || activeTempEnable || effectiveBefore
         sp.edit {
             putBoolean(KEY_ENABLED, enabled)
 
@@ -346,6 +354,11 @@ object SwitchModeStore {
         }
 
         val effectiveAfter = isEnabled(ctx)
+        if (!sessionWasActive && (enabled || effectiveAfter)) {
+            ActiveSessionControlStore.onSessionStarted(ctx)
+        } else if (!enabled) {
+            ActiveSessionControlStore.onSessionEnded(ctx)
+        }
         if (!baseBefore && enabled && !effectiveBefore && effectiveAfter) {
             startNewLimitSession(ctx)
         }
@@ -481,6 +494,7 @@ object SwitchModeStore {
         val persistedBaseBeforeCall = sp.getBoolean(KEY_ENABLED, false)
         val activeTempUntil = sp.getLongCompat(KEY_TEMP_ENABLE_UNTIL, 0L)
         val effectivelyEnabledNow = isEnabled(ctx)
+        val sessionWasActive = persistedBaseBeforeCall || activeTempUntil > now || effectivelyEnabledNow
 
         // Preserve the original restore state while a Temporary Enable/Profile window is already active.
         // Re-scanning the same NFC/QR/barcode action should extend/refresh the timer, not turn the restore state into permanently enabled just because the temporary window is currently active.
@@ -518,6 +532,9 @@ object SwitchModeStore {
             putLong(KEY_TEMP_ENABLE_UNTIL, until)
         }
         val effectivelyEnabledAfter = isEnabled(ctx)
+        if (!sessionWasActive && effectivelyEnabledAfter) {
+            ActiveSessionControlStore.onSessionStarted(ctx)
+        }
         if (!persistedBaseBeforeCall && !effectivelyEnabledNow && effectivelyEnabledAfter) {
             startNewLimitSession(ctx)
         }
@@ -589,6 +606,8 @@ object SwitchModeStore {
             remove(KEY_PROFILE_BEFORE_TEMP_ENABLE)
             putBoolean(KEY_ENABLED, baseBefore)
         }
+
+        ActiveSessionControlStore.onSessionEnded(ctx)
 
         if (!profileBefore.isNullOrBlank()) {
             ProfileStore.setCurrent(ctx, profileBefore)
@@ -679,6 +698,8 @@ object SwitchModeStore {
             remove(KEY_PROFILE_BEFORE_TEMP_ENABLE)
         }
 
+        ActiveSessionControlStore.onSessionEnded(ctx)
+
         val effectivelyEnabledAfter = isEnabled(ctx)
         if (effectivelyEnabledBefore != effectivelyEnabledAfter) {
             recordEffectiveStateChange(ctx, effectivelyEnabledBefore, effectivelyEnabledAfter)
@@ -740,6 +761,8 @@ object SwitchModeStore {
             putBoolean(KEY_ENABLED, baseBefore)
         }
 
+        ActiveSessionControlStore.onSessionEnded(ctx)
+
         if (!profileBefore.isNullOrBlank()) {
             ProfileStore.setCurrent(ctx, profileBefore)
         }
@@ -794,6 +817,7 @@ object SwitchModeStore {
      * break after it was ended from Home.
      */
     private fun refreshStatusSurfaces(ctx: Context) {
+        runCatching { PhoneModeController.sync(ctx) }
         ActiveTimerWidgetProvider.updateAll(ctx)
         PersistentStatusNotifier.refresh(ctx)
         runCatching { PauseBlockerWidgetProvider.refreshAll(ctx) }

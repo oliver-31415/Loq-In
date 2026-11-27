@@ -147,24 +147,49 @@ object LocationTriggerMonitor {
         inFlightRegistrationSignature = signature
         lastRegistrationAttemptMs = nowMs
 
-        val geofences = schedules.mapNotNull { s ->
-            val lat = s.locationLat ?: return@mapNotNull null
-            val lng = s.locationLng ?: return@mapNotNull null
-            val trigger = s.locationTrigger ?: return@mapNotNull null
-            val transitionTypes = when (trigger) {
-                ScheduleStore.LocationTrigger.ENTER -> Geofence.GEOFENCE_TRANSITION_ENTER
-                ScheduleStore.LocationTrigger.EXIT -> Geofence.GEOFENCE_TRANSITION_EXIT
-                ScheduleStore.LocationTrigger.ENTER_EXIT ->
-                    Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT
-            }
+        val geofences = buildList {
+            for (s in schedules) {
+                if (s.routine) {
+                    val places = com.oliver.loqin.data.prefs.RoutineLogic.effectiveSpec(s)
+                        .conditions
+                        .filterIsInstance<com.oliver.loqin.data.prefs.RoutineCondition.Place>()
+                    for (place in places) {
+                        val reqId = if (s.routineSpec == null) {
+                            REQUEST_PREFIX + s.id
+                        } else {
+                            requestIdForRoutinePlace(s.id, place.id)
+                        }
+                        add(
+                            Geofence.Builder()
+                                .setRequestId(reqId)
+                                .setCircularRegion(place.lat, place.lng, place.radiusMeters.toFloat().coerceAtLeast(100f))
+                                .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT)
+                                .setExpirationDuration(Geofence.NEVER_EXPIRE)
+                                .build()
+                        )
+                    }
+                    continue
+                }
+                val lat = s.locationLat ?: continue
+                val lng = s.locationLng ?: continue
+                val trigger = s.locationTrigger ?: continue
+                val transitionTypes = when (trigger) {
+                    ScheduleStore.LocationTrigger.ENTER -> Geofence.GEOFENCE_TRANSITION_ENTER
+                    ScheduleStore.LocationTrigger.EXIT -> Geofence.GEOFENCE_TRANSITION_EXIT
+                    ScheduleStore.LocationTrigger.ENTER_EXIT ->
+                        Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT
+                }
 
-            Geofence.Builder()
-                .setRequestId(REQUEST_PREFIX + s.id)
-                .setCircularRegion(lat, lng, s.locationRadiusMeters.toFloat().coerceAtLeast(100f))
-                .setTransitionTypes(transitionTypes)
-                .setExpirationDuration(Geofence.NEVER_EXPIRE)
-                .build()
-        }
+                add(
+                    Geofence.Builder()
+                        .setRequestId(REQUEST_PREFIX + s.id)
+                        .setCircularRegion(lat, lng, s.locationRadiusMeters.toFloat().coerceAtLeast(100f))
+                        .setTransitionTypes(transitionTypes)
+                        .setExpirationDuration(Geofence.NEVER_EXPIRE)
+                        .build()
+                )
+            }
+        }.take(100)
 
         if (geofences.isEmpty()) {
             clearRegistrationCache()
@@ -265,21 +290,29 @@ object LocationTriggerMonitor {
 
     private fun List<ScheduleStore.Schedule>.registrationSignature(): String =
         sortedBy { it.id }.joinToString("|") { s ->
-            listOf(
-                s.id,
-                s.profile,
-                s.daysMask,
-                s.startMinutes,
-                s.endMinutes,
-                s.startDate,
-                s.endDate,
-                s.locationLat,
-                s.locationLng,
-                s.locationRadiusMeters,
-                s.locationTrigger,
-                s.locationCooldownMinutes,
-                s.action
-            ).joinToString(":")
+            if (s.routine) {
+                val places = com.oliver.loqin.data.prefs.RoutineLogic.effectiveSpec(s)
+                    .conditions
+                    .filterIsInstance<com.oliver.loqin.data.prefs.RoutineCondition.Place>()
+                    .joinToString(",") { p -> "${p.id}:${p.lat}:${p.lng}:${p.radiusMeters}" }
+                "R:${s.id}:$places"
+            } else {
+                listOf(
+                    s.id,
+                    s.profile,
+                    s.daysMask,
+                    s.startMinutes,
+                    s.endMinutes,
+                    s.startDate,
+                    s.endDate,
+                    s.locationLat,
+                    s.locationLng,
+                    s.locationRadiusMeters,
+                    s.locationTrigger,
+                    s.locationCooldownMinutes,
+                    s.action
+                ).joinToString(":")
+            }
         }
 
     private fun clearRegistrationCache() {
@@ -302,7 +335,47 @@ object LocationTriggerMonitor {
                 .lastLocation
                 .addOnSuccessListener { location ->
                     if (location == null) return@addOnSuccessListener
+                    val accuracyBuffer = if (location.hasAccuracy()) location.accuracy.coerceAtMost(75f) else 25f
+                    val distance = FloatArray(1)
+
                     for (s in schedules) {
+                        if (s.routine) {
+                            val places = com.oliver.loqin.data.prefs.RoutineLogic.effectiveSpec(s)
+                                .conditions
+                                .filterIsInstance<com.oliver.loqin.data.prefs.RoutineCondition.Place>()
+                            for (place in places) {
+                                val configuredRadius = place.radiusMeters.toFloat().coerceAtLeast(100f)
+                                val radius = configuredRadius + accuracyBuffer
+                                Location.distanceBetween(
+                                    location.latitude,
+                                    location.longitude,
+                                    place.lat,
+                                    place.lng,
+                                    distance
+                                )
+                                val transition = when {
+                                    distance[0] <= radius -> Geofence.GEOFENCE_TRANSITION_ENTER
+                                    distance[0] > configuredRadius -> Geofence.GEOFENCE_TRANSITION_EXIT
+                                    else -> continue
+                                }
+                                AppLogStore.append(
+                                    context,
+                                    "Location",
+                                    "Initial location ${if (transition == Geofence.GEOFENCE_TRANSITION_ENTER) "inside" else "outside"} geofence id=${s.id} place=${place.id} distance=${distance[0].toInt()}m radius=${radius.toInt()}m"
+                                )
+                                context.sendBroadcast(
+                                    Intent(context, ScheduleReceiver::class.java).apply {
+                                        action = ScheduleReceiver.ACTION_TICK
+                                        putExtra(ScheduleReceiver.EXTRA_LOCATION_SCHEDULE_ID, s.id)
+                                        putExtra(ScheduleReceiver.EXTRA_LOCATION_CONDITION_ID, place.id)
+                                        putExtra(ScheduleReceiver.EXTRA_LOCATION_TRANSITION, transition)
+                                        putExtra("location_initial_check", true)
+                                    }
+                                )
+                            }
+                            continue
+                        }
+
                         val lat = s.locationLat ?: continue
                         val lng = s.locationLng ?: continue
                         val trigger = s.locationTrigger ?: continue
@@ -311,11 +384,7 @@ object LocationTriggerMonitor {
                         ) continue
 
                         val configuredRadius = s.locationRadiusMeters.toFloat().coerceAtLeast(100f)
-                        // Fused lastLocation can be stale or imprecise after reboot/OEM sleep.
-                        // Accept a small accuracy buffer for the initial check only, so users who create a 100m ENTER schedule while already there are not stuck waiting for a new geofence transition.
-                        val accuracyBuffer = if (location.hasAccuracy()) location.accuracy.coerceAtMost(75f) else 25f
                         val radius = configuredRadius + accuracyBuffer
-                        val distance = FloatArray(1)
                         Location.distanceBetween(
                             location.latitude,
                             location.longitude,
@@ -324,24 +393,21 @@ object LocationTriggerMonitor {
                             distance
                         )
 
-                        if (distance[0] <= radius) {
-                            AppLogStore.append(
-                                context,
-                                "Location",
-                                "Initial location inside geofence id=${s.id} distance=${distance[0].toInt()}m radius=${radius.toInt()}m accuracyBuffer=${accuracyBuffer.toInt()}m"
-                            )
-                            context.sendBroadcast(
-                                Intent(context, ScheduleReceiver::class.java).apply {
-                                    action = ScheduleReceiver.ACTION_TICK
-                                    putExtra(ScheduleReceiver.EXTRA_LOCATION_SCHEDULE_ID, s.id)
-                                    putExtra(
-                                        ScheduleReceiver.EXTRA_LOCATION_TRANSITION,
-                                        Geofence.GEOFENCE_TRANSITION_ENTER
-                                    )
-                                    putExtra("location_initial_check", true)
-                                }
-                            )
-                        }
+                        if (distance[0] > radius) continue
+                        val transition = Geofence.GEOFENCE_TRANSITION_ENTER
+                        AppLogStore.append(
+                            context,
+                            "Location",
+                            "Initial location inside geofence id=${s.id} distance=${distance[0].toInt()}m radius=${radius.toInt()}m accuracyBuffer=${accuracyBuffer.toInt()}m"
+                        )
+                        context.sendBroadcast(
+                            Intent(context, ScheduleReceiver::class.java).apply {
+                                action = ScheduleReceiver.ACTION_TICK
+                                putExtra(ScheduleReceiver.EXTRA_LOCATION_SCHEDULE_ID, s.id)
+                                putExtra(ScheduleReceiver.EXTRA_LOCATION_TRANSITION, transition)
+                                putExtra("location_initial_check", true)
+                            }
+                        )
                     }
                 }
                 .addOnFailureListener { t ->
@@ -356,12 +422,26 @@ object LocationTriggerMonitor {
 
     fun requestIdForSchedule(scheduleId: Int): String = REQUEST_PREFIX + scheduleId
 
-    fun scheduleIdFromRequestId(requestId: String?): Int? {
+    fun requestIdForRoutinePlace(scheduleId: Int, condId: String): String =
+        "${REQUEST_PREFIX}${scheduleId}_p_$condId"
+
+    /** Returns (scheduleId, optional routine Place conditionId) from a geofence request ID. */
+    fun parseRequestId(requestId: String?): Pair<Int, String?>? {
         if (requestId.isNullOrBlank() || !requestId.startsWith(REQUEST_PREFIX)) {
             return null
         }
-        return requestId.removePrefix(REQUEST_PREFIX).toIntOrNull()
+        val body = requestId.removePrefix(REQUEST_PREFIX)
+        val sep = body.indexOf("_p_")
+        if (sep > 0) {
+            val id = body.substring(0, sep).toIntOrNull() ?: return null
+            val condId = body.substring(sep + 3).takeIf { it.isNotBlank() }
+            return id to condId
+        }
+        val id = body.toIntOrNull() ?: return null
+        return id to null
     }
+
+    fun scheduleIdFromRequestId(requestId: String?): Int? = parseRequestId(requestId)?.first
 
     private fun geofencePendingIntent(context: Context): PendingIntent {
         val intent = Intent(context, LocationGeofenceReceiver::class.java)
